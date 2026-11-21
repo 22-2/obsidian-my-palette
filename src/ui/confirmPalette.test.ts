@@ -32,12 +32,13 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-async function open() {
+async function open(allowDoubleClick = false) {
 	const onConfirm = vi.fn();
 	openConfirmPalette({} as App, {
 		title: "ノートをゴミ箱に移動しますか",
 		paragraphs: ["「a.md」をゴミ箱へ移動します。", "元に戻せません。"],
 		action: "ゴミ箱に移動する",
+		allowDoubleClick,
 		onConfirm,
 	});
 	await Promise.resolve();
@@ -53,6 +54,13 @@ function key(el: HTMLElement, name: string, options: KeyboardEventInit = {}) {
 }
 
 describe("確認パレット", () => {
+	it("許可されたときは実行行のダブルクリックだけで実行する", async () => {
+		const { onConfirm, rows } = await open(true);
+		rows()[0].dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+		expect(onConfirm).not.toHaveBeenCalled();
+		rows()[2].dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+		expect(onConfirm).toHaveBeenCalledOnce();
+	});
 	it("影響の説明、実行、キャンセルの順に行を並べ、問いを入力欄の案内にする", async () => {
 		const { input, rows } = await open();
 		expect(input.placeholder).toBe("ノートをゴミ箱に移動しますか");

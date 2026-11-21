@@ -62,6 +62,7 @@ export function addFileDeleteMenuItem(
 				title: wording.title,
 				paragraphs: [wording.body],
 				action: t("noteDelete.confirm.action"),
+				allowDoubleClick: true,
 				onConfirm: () => void trashAndNotify(app, files, notes, onResultsChanged),
 			}),
 		);

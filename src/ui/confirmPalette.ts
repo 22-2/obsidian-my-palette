@@ -10,14 +10,17 @@ export interface ConfirmPaletteOptions {
 	paragraphs: readonly string[];
 	/** 実行する行の文言。 */
 	action: string;
+	/** 実行行のダブルクリックでも確認する。 */
+	allowDoubleClick?: boolean;
 	onConfirm: () => void;
 }
 
 /** 行の `value` で、キャンセルの行を見分ける。 */
 const CANCEL = "cancel";
+const ACTION = "action";
 
 /**
- * 元に戻せない操作の確認。影響を行で並べ、Ctrl+Enter を押したときだけ実行する。
+ * 元に戻せない操作の確認。影響を行で並べ、Ctrl+Enter または許可された実行行のダブルクリックで実行する。
  * Esc、キャンセルの行、外側のクリックでは何も変えずに閉じる。
  */
 export function openConfirmPalette(app: App, options: ConfirmPaletteOptions): void {
@@ -49,7 +52,12 @@ class ConfirmPalette extends SelectionModal<SelectionItem> {
 	private rows(): SelectionItem[] {
 		return [
 			...this.options.paragraphs.map((text) => ({ label: text, icon: ICONS.info })),
-			{ label: this.options.action, icon: ICONS.warning, badge: "Ctrl+Enter" },
+			{
+				label: this.options.action,
+				icon: ICONS.warning,
+				badge: this.options.allowDoubleClick ? t("confirm.doubleClickBadge") : "Ctrl+Enter",
+				value: ACTION,
+			},
 			{ label: t("confirm.cancel"), icon: ICONS.close, badge: "Esc", value: CANCEL },
 		];
 	}
@@ -62,8 +70,20 @@ class ConfirmPalette extends SelectionModal<SelectionItem> {
 		const runShortcut =
 			event.type === "keydown" &&
 			((event as KeyboardEvent).ctrlKey || (event as KeyboardEvent).metaKey);
-		if (!runShortcut) {
-			new Notice(t("confirm.notice.pressCtrlEnter", { action: this.options.action }));
+		const doubleClick =
+			this.options.allowDoubleClick &&
+			item.value === ACTION &&
+			(event.type === "dblclick" ||
+				(event.type === "click" && (event as MouseEvent).detail === 2));
+		if (!runShortcut && !doubleClick) {
+			new Notice(
+				t(
+					this.options.allowDoubleClick
+						? "confirm.notice.doubleClick"
+						: "confirm.notice.pressCtrlEnter",
+					{ action: this.options.action },
+				),
+			);
 			return;
 		}
 		// Why: キーを押しっぱなしにすると、閉じる前に続けて届く。実行は1回だけにする。
