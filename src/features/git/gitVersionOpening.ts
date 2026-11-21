@@ -1,4 +1,10 @@
 import type { WorkspaceLeaf } from "obsidian";
+import type { GitChange, GitCommit } from "src/features/git/gitClient";
+
+export interface GitVersionSource {
+	commit: Pick<GitCommit, "hash" | "parents">;
+	change: GitChange;
+}
 
 export const GIT_VERSION_VIEW = "my-palette-git-version";
 
@@ -7,11 +13,12 @@ export async function openGitVersion(
 	hash: string,
 	path: string,
 	preview = false,
+	source?: GitVersionSource,
 ): Promise<void> {
 	await leaf.setViewState({
 		type: GIT_VERSION_VIEW,
 		active: true,
-		state: { hash, path, preview },
+		state: { hash, path, preview, source },
 	});
 	await leaf.view.app.workspace.revealLeaf(leaf);
 }

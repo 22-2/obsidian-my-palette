@@ -1,9 +1,11 @@
 import type { FakeEditor } from "@22-2/obsidian-magical-editor";
 import { ItemView, Menu, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
-import { readVersion, validateHash } from "src/features/git/gitClient";
+import { contentReference, readVersion, validateHash } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
 import { t } from "src/i18n";
-import { GIT_VERSION_VIEW } from "src/features/git/gitVersionOpening";
+import { GIT_VERSION_VIEW, type GitVersionSource } from "src/features/git/gitVersionOpening";
+import { populateGitVersionPaneMenu } from "src/features/git/gitUi";
+import type { GitFileResult } from "src/core/results";
 
 export { GIT_VERSION_VIEW } from "src/features/git/gitVersionOpening";
 
@@ -11,6 +13,7 @@ interface VersionState {
 	hash: string;
 	path: string;
 	preview?: boolean;
+	source?: GitVersionSource;
 }
 
 function versionState(value: unknown): VersionState | undefined {
@@ -22,7 +25,34 @@ function versionState(value: unknown): VersionState | undefined {
 	} catch {
 		return;
 	}
-	return { hash: state.hash, path: state.path, preview: state.preview === true };
+	const candidate = state.source;
+	let source: GitVersionSource | undefined;
+	if (candidate && typeof candidate === "object" && candidate.commit && candidate.change) {
+		const { commit, change } = candidate;
+		try {
+			validateHash(commit.hash);
+			if (
+				!Array.isArray(commit.parents) ||
+				!commit.parents.every((hash) => {
+					validateHash(hash);
+					return true;
+				})
+			)
+				throw new Error("Invalid parents");
+			if (
+				typeof change.status !== "string" ||
+				typeof change.path !== "string" ||
+				!change.path ||
+				(change.oldPath !== undefined && typeof change.oldPath !== "string")
+			)
+				throw new Error("Invalid change");
+			const ref = contentReference(commit, change);
+			if (ref.hash === state.hash && ref.path === state.path) source = { commit, change };
+		} catch {
+			// 古い保存状態や不正な変更情報では、表示中の内容だけを操作する。
+		}
+	}
+	return { hash: state.hash, path: state.path, preview: state.preview === true, source };
 }
 
 export class GitVersionView extends ItemView {
@@ -31,6 +61,7 @@ export class GitVersionView extends ItemView {
 	private generation = 0;
 	private versionTitleEl?: HTMLElement;
 	private bodyEl?: HTMLElement;
+	private root?: string;
 
 	constructor(leaf: WorkspaceLeaf) {
 		super(leaf);
@@ -48,6 +79,34 @@ export class GitVersionView extends ItemView {
 	}
 	getState(): Record<string, unknown> {
 		return this.version ? { ...this.version } : {};
+	}
+
+	override onPaneMenu(menu: Menu, source: string): void {
+		super.onPaneMenu(menu, source);
+		if (!this.version || !this.root) return;
+		const { hash, path, source: original } = this.version;
+		const commit = original?.commit ?? { hash, parents: [] };
+		const change = original?.change ?? { status: "M", path };
+		const result: GitFileResult = {
+			id: `git-file:${commit.hash}:${change.path}`,
+			mode: "git",
+			kind: "file",
+			root: this.root,
+			primary: change.path,
+			secondary: change.path,
+			icon: "file",
+			commit: {
+				id: `git:${commit.hash}`,
+				mode: "git",
+				kind: "commit",
+				primary: "",
+				secondary: "",
+				icon: "git-commit-horizontal",
+				...commit,
+			},
+			change,
+		};
+		populateGitVersionPaneMenu(menu, this.app, result, Boolean(original));
 	}
 
 	async onOpen(): Promise<void> {
@@ -78,6 +137,7 @@ export class GitVersionView extends ItemView {
 
 	async setState(state: unknown, result: ViewStateResult): Promise<void> {
 		this.version = versionState(state);
+		this.root = undefined;
 		await this.renderVersion();
 		await super.setState(state, result);
 	}
@@ -97,6 +157,8 @@ export class GitVersionView extends ItemView {
 		);
 		try {
 			const root = await repositoryRoot(this.app);
+			if (generation !== this.generation) return;
+			this.root = root;
 			const text = await readVersion(root, version.hash, version.path);
 			if (generation !== this.generation) return;
 			if (!version.path.toLowerCase().endsWith(".md")) {

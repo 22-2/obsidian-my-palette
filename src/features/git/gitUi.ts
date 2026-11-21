@@ -1,4 +1,4 @@
-import { Notice, type App } from "obsidian";
+import { Notice, type App, type Menu } from "obsidian";
 import { relative, isAbsolute, sep } from "node:path";
 import type MyPalettePlugin from "src/main";
 import type { GitFileResult } from "src/core/results";
@@ -13,7 +13,11 @@ import {
 	readVersion,
 } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
-import { GIT_VERSION_VIEW, openGitVersion } from "src/features/git/gitVersionOpening";
+import {
+	GIT_VERSION_VIEW,
+	openGitVersion,
+	type GitVersionSource,
+} from "src/features/git/gitVersionOpening";
 import { openGitDiff } from "src/features/git/gitDiffOpening";
 import { gitDiffState } from "src/features/git/gitDiffState";
 import { restoreGitFile } from "src/features/git/restoreGitFile";
@@ -27,6 +31,7 @@ async function showVersion(
 	hash: string,
 	path: string,
 	preview = false,
+	source?: GitVersionSource,
 ): Promise<void> {
 	await readVersion(root, hash, path);
 	const leaf = preview
@@ -35,12 +40,15 @@ async function showVersion(
 				.find((item) => item.view.getState().preview === true) ??
 			app.workspace.getLeaf("tab"))
 		: app.workspace.getLeaf("tab");
-	await openGitVersion(leaf, hash, path, preview);
+	await openGitVersion(leaf, hash, path, preview, source);
 }
 
 export async function openGitFile(app: App, result: GitFileResult, preview = false): Promise<void> {
 	const ref = contentReference(result.commit, result.change);
-	await showVersion(app, result.root, ref.hash, ref.path, preview);
+	await showVersion(app, result.root, ref.hash, ref.path, preview, {
+		commit: { hash: result.commit.hash, parents: result.commit.parents },
+		change: result.change,
+	});
 }
 
 function run(action: () => Promise<void>): void {
@@ -56,34 +64,35 @@ async function githubUrl(root: string, hash: string, path: string): Promise<stri
 	return url;
 }
 
-export function populateGitFileMenu(
-	menu: PaletteMenu,
-	plugin: MyPalettePlugin,
+interface GitMenuAction {
+	title: string;
+	icon: string;
+	run: () => void;
+}
+
+function gitFileActions(
+	app: App,
 	result: GitFileResult,
-	activate: () => void,
 	onDone?: () => void,
-): void {
-	const { app } = plugin;
+	hasSource = true,
+): { open: GitMenuAction[]; copy: GitMenuAction[] } {
 	const { change, commit, root } = result;
 	const ref = contentReference(commit, change);
-	const add = (target: PaletteMenu, title: string, icon: string, action: () => void) =>
-		target.addItem((entry) => entry.setTitle(title).setIcon(icon).onClick(action));
-	add(
-		menu,
-		change.status.startsWith("D") ? t("git.openDeleted") : t("git.openVersion"),
-		"file-text",
-		activate,
-	);
-	add(menu, t("git.diff"), "git-compare", () =>
-		run(async () => {
-			await openGitDiff(
-				app.workspace.getLeaf("tab"),
-				gitDiffState(commit.hash, commit.parents, change),
-			);
-			onDone?.();
-		}),
-	);
-	add(menu, t("git.restoreCopy"), "file-plus", () =>
+	const open: GitMenuAction[] = [];
+	const copy: GitMenuAction[] = [];
+	const add = (target: GitMenuAction[], title: string, icon: string, action: () => void) =>
+		target.push({ title, icon, run: action });
+	if (hasSource)
+		add(open, t("git.diff"), "git-compare", () =>
+			run(async () => {
+				await openGitDiff(
+					app.workspace.getLeaf("tab"),
+					gitDiffState(commit.hash, commit.parents, change),
+				);
+				onDone?.();
+			}),
+		);
+	add(open, t("git.restoreCopy"), "file-plus", () =>
 		run(async () => {
 			const file = await restoreGitFile(app, result);
 			await app.workspace.getLeaf("tab").openFile(file);
@@ -96,7 +105,7 @@ export function populateGitFileMenu(
 		if (local !== ".." && !local.startsWith(`..${sep}`) && !isAbsolute(local)) {
 			const current = app.vault.getFileByPath(local.replaceAll("\\", "/"));
 			if (current)
-				add(menu, t("git.openCurrent"), "file", () =>
+				add(open, t("git.openCurrent"), "file", () =>
 					run(async () => {
 						await app.workspace.getLeaf(false).openFile(current);
 						onDone?.();
@@ -104,34 +113,76 @@ export function populateGitFileMenu(
 				);
 		}
 	}
-	add(menu, t("git.openGithub"), "github", () =>
+	add(open, t("git.openGithub"), "github", () =>
 		run(async () => {
 			await electron.shell.openExternal(await githubUrl(root, ref.hash, ref.path));
 		}),
 	);
+	add(
+		copy,
+		t("git.copyObsidian"),
+		"link",
+		() => void copyPathToClipboard(obsidianGitUri(app.vault.getName(), ref.hash, ref.path)),
+	);
+	add(copy, t("git.copyContent"), "copy", () =>
+		run(async () => {
+			await copyPathToClipboard(await readVersion(root, ref.hash, ref.path));
+		}),
+	);
+	add(copy, t("git.copyGithub"), "github", () =>
+		run(async () => {
+			await copyPathToClipboard(await githubUrl(root, ref.hash, ref.path));
+		}),
+	);
+	add(copy, t("git.copyPath"), "copy", () => void copyPathToClipboard(change.path));
+	add(copy, t("git.copyHash"), "copy", () => void copyPathToClipboard(commit.hash));
+	return { open, copy };
+}
+
+export function populateGitFileMenu(
+	menu: PaletteMenu,
+	plugin: MyPalettePlugin,
+	result: GitFileResult,
+	activate: () => void,
+	onDone?: () => void,
+): void {
+	menu.addItem((item) =>
+		item
+			.setTitle(
+				result.change.status.startsWith("D") ? t("git.openDeleted") : t("git.openVersion"),
+			)
+			.setIcon("file-text")
+			.onClick(activate),
+	);
+	const actions = gitFileActions(plugin.app, result, onDone);
+	for (const action of actions.open)
+		menu.addItem((item) =>
+			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
+		);
 	menu.addSeparator();
 	let copyMenu!: PaletteMenu;
 	menu.addItem((item) => {
 		copyMenu = item.setTitle(t("git.copy")).setIcon("copy").setAccessKey("C").setSubmenu();
 	});
-	add(
-		copyMenu,
-		t("git.copyObsidian"),
-		"link",
-		() => void copyPathToClipboard(obsidianGitUri(app.vault.getName(), ref.hash, ref.path)),
-	);
-	add(copyMenu, t("git.copyContent"), "copy", () =>
-		run(async () => {
-			await copyPathToClipboard(await readVersion(root, ref.hash, ref.path));
-		}),
-	);
-	add(copyMenu, t("git.copyGithub"), "github", () =>
-		run(async () => {
-			await copyPathToClipboard(await githubUrl(root, ref.hash, ref.path));
-		}),
-	);
-	add(copyMenu, t("git.copyPath"), "copy", () => void copyPathToClipboard(change.path));
-	add(copyMenu, t("git.copyHash"), "copy", () => void copyPathToClipboard(commit.hash));
+	for (const action of actions.copy)
+		copyMenu.addItem((item) =>
+			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
+		);
+}
+
+/** Obsidian のタブメニューには、サブメニューを使わず同じ操作を並べる。 */
+export function populateGitVersionPaneMenu(
+	menu: Menu,
+	app: App,
+	result: GitFileResult,
+	hasSource: boolean,
+): void {
+	const actions = gitFileActions(app, result, undefined, hasSource);
+	menu.addSeparator();
+	for (const action of [...actions.open, ...actions.copy])
+		menu.addItem((item) =>
+			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
+		);
 }
 
 export function registerGitProtocol(plugin: MyPalettePlugin): void {

@@ -119,6 +119,19 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	await content.click();
 	await page.keyboard.type("変更");
 	await expect(content).not.toContainText("変更");
+	await page
+		.locator(".mod-root .workspace-tab-header.is-active")
+		.last()
+		.click({ button: "right" });
+	await expect(menuItems(page).filter({ hasText: t("git.restoreCopy") })).toBeVisible();
+	await expect(menuItems(page).filter({ hasText: t("git.diff") })).toBeVisible();
+	await menuItems(page)
+		.filter({ hasText: t("git.copyHash") })
+		.click();
+	const deletedHash = git("rev-parse", "HEAD").toString().trim();
+	await expect
+		.poll(() => obsidian.evaluateApp(() => navigator.clipboard.readText()))
+		.toBe(deletedHash);
 });
 
 test("restores an editable copy without overwriting the current file", async ({ obsidian }) => {
