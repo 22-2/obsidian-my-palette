@@ -28,7 +28,7 @@ export function registerPluginEvents(plugin: MyPalettePlugin): void {
 		}),
 	);
 	registerGitProtocol(plugin);
-	plugin.registerView(GIT_VERSION_VIEW, (leaf) => new GitVersionView(leaf));
+	plugin.registerView(GIT_VERSION_VIEW, (leaf) => new GitVersionView(leaf, plugin));
 	plugin.registerView(GIT_DIFF_VIEW, (leaf) => new GitDiffView(leaf));
 	plugin.registerView(PALETTE_VIEW_TYPE, (leaf) => new PaletteView(leaf, plugin));
 	// Why: 型を分けると、各コマンドが自分のペインを再利用でき、Obsidian は

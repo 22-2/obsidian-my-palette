@@ -6,6 +6,7 @@ import { t } from "src/i18n";
 import { GIT_VERSION_VIEW, type GitVersionSource } from "src/features/git/gitVersionOpening";
 import { populateGitVersionPaneMenu } from "src/features/git/gitUi";
 import type { GitFileResult } from "src/core/results";
+import type MyPalettePlugin from "src/main";
 
 export { GIT_VERSION_VIEW } from "src/features/git/gitVersionOpening";
 
@@ -63,7 +64,10 @@ export class GitVersionView extends ItemView {
 	private bodyEl?: HTMLElement;
 	private root?: string;
 
-	constructor(leaf: WorkspaceLeaf) {
+	constructor(
+		leaf: WorkspaceLeaf,
+		private readonly plugin: MyPalettePlugin,
+	) {
 		super(leaf);
 	}
 	getViewType(): string {
@@ -106,7 +110,7 @@ export class GitVersionView extends ItemView {
 			},
 			change,
 		};
-		populateGitVersionPaneMenu(menu, this.app, result, Boolean(original));
+		populateGitVersionPaneMenu(menu, this.plugin, result, Boolean(original));
 	}
 
 	async onOpen(): Promise<void> {

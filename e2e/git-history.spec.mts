@@ -1,4 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, relative } from "node:path";
 import { expect, test } from "./fixtures.mts";
 import {
 	closePalette,
@@ -132,6 +135,22 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	await expect
 		.poll(() => obsidian.evaluateApp(() => navigator.clipboard.readText()))
 		.toBe(deletedHash);
+	await page
+		.locator(".mod-root .workspace-tab-header.is-active")
+		.last()
+		.click({ button: "right" });
+	await menuItems(page)
+		.filter({ hasText: t("git.restoreCopy") })
+		.click();
+	const activePath = () =>
+		obsidian.evaluateApp(() => {
+			const path = app.workspace.activeLeaf?.view.getState().file;
+			return typeof path === "string" && path.startsWith("file:") ? path.slice(5) : "";
+		});
+	await expect.poll(activePath).not.toBe("");
+	const restored = await activePath();
+	expect(relative(tmpdir(), restored)).not.toMatch(/^\.\./);
+	expect(readFileSync(restored, "utf8")).toBe("昔の本文\n");
 });
 
 test("restores an editable copy without overwriting the current file", async ({ obsidian }) => {
@@ -145,7 +164,6 @@ test("restores an editable copy without overwriting the current file", async ({ 
 	git("config", "user.email", "test@example.com");
 	git("add", "--", "folder/復元.md");
 	git("commit", "-m", "保存した内容");
-	const hash = git("rev-parse", "--short=8", "HEAD").toString().trim();
 	await obsidian.createNote("folder/復元.md", "現在の本文\n");
 	const page = await openHomeWith(obsidian, "git ");
 	const palette = page.locator(".my-palette-suggest-modal").first();
@@ -155,13 +173,16 @@ test("restores an editable copy without overwriting the current file", async ({ 
 	await menuItems(page)
 		.filter({ hasText: t("git.restoreCopy") })
 		.click();
-	const restoredPath = `folder/復元 (復元 ${hash}).md`;
-	await expect
-		.poll(() => obsidian.evaluateApp((path) => app.vault.adapter.exists(path), restoredPath))
-		.toBe(true);
-	await expect
-		.poll(() => obsidian.evaluateApp((path) => app.vault.adapter.read(path), restoredPath))
-		.toBe("以前の本文\n");
+	const activePath = () =>
+		obsidian.evaluateApp(() => {
+			const path = app.workspace.activeLeaf?.view.getState().file;
+			return typeof path === "string" && path.startsWith("file:") ? path.slice(5) : "";
+		});
+	await expect.poll(activePath).not.toBe("");
+	const restoredPath = await activePath();
+	expect(relative(tmpdir(), restoredPath)).not.toMatch(/^\.\./);
+	expect(basename(restoredPath)).toBe("復元.md");
+	expect(readFileSync(restoredPath, "utf8")).toBe("以前の本文\n");
 	expect(await obsidian.evaluateApp(() => app.vault.adapter.read("folder/復元.md"))).toBe(
 		"現在の本文\n",
 	);
@@ -170,6 +191,7 @@ test("restores an editable copy without overwriting the current file", async ({ 
 	await editor.click();
 	await page.keyboard.insertText("追記");
 	await expect(editor).toContainText("追記");
+	await expect.poll(() => readFileSync(restoredPath, "utf8")).toContain("追記");
 	await runPaletteCommand(obsidian, "open-home");
 	const reopened = page.locator(".my-palette-suggest-modal").first();
 	const restoredFile = reopened.locator(".suggestion-item").filter({ hasText: "復元.md" });
@@ -178,14 +200,10 @@ test("restores an editable copy without overwriting the current file", async ({ 
 	await menuItems(page)
 		.filter({ hasText: t("git.restoreCopy") })
 		.click();
-	await expect
-		.poll(() =>
-			obsidian.evaluateApp(
-				(path) => app.vault.adapter.exists(path),
-				`folder/復元 (復元 ${hash}) 2.md`,
-			),
-		)
-		.toBe(true);
+	await expect.poll(activePath).not.toBe(restoredPath);
+	const second = await activePath();
+	expect(relative(tmpdir(), second)).not.toMatch(/^\.\./);
+	expect(readFileSync(second, "utf8")).toBe("以前の本文\n");
 });
 
 test("compares committed versions side by side without editing either", async ({ obsidian }) => {

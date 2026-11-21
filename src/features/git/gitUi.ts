@@ -23,7 +23,9 @@ import { gitDiffState } from "src/features/git/gitDiffState";
 import { restoreGitFile } from "src/features/git/restoreGitFile";
 import { t } from "src/i18n";
 
-declare const electron: { shell: { openExternal(url: string): Promise<void> } };
+declare const electron: {
+	shell: { openExternal(url: string): Promise<void>; openPath(path: string): Promise<string> };
+};
 
 async function showVersion(
 	app: App,
@@ -71,11 +73,12 @@ interface GitMenuAction {
 }
 
 function gitFileActions(
-	app: App,
+	plugin: MyPalettePlugin,
 	result: GitFileResult,
 	onDone?: () => void,
 	hasSource = true,
 ): { open: GitMenuAction[]; copy: GitMenuAction[] } {
+	const { app } = plugin;
 	const { change, commit, root } = result;
 	const ref = contentReference(commit, change);
 	const open: GitMenuAction[] = [];
@@ -94,8 +97,13 @@ function gitFileActions(
 		);
 	add(open, t("git.restoreCopy"), "file-plus", () =>
 		run(async () => {
-			const file = await restoreGitFile(app, result);
-			await app.workspace.getLeaf("tab").openFile(file);
+			const path = await restoreGitFile(result);
+			if (path.toLowerCase().endsWith(".md"))
+				await plugin.openExternalMarkdown(path, "alternate");
+			else {
+				const error = await electron.shell.openPath(path);
+				if (error) throw new Error(error);
+			}
 			onDone?.();
 		}),
 	);
@@ -154,7 +162,7 @@ export function populateGitFileMenu(
 			.setIcon("file-text")
 			.onClick(activate),
 	);
-	const actions = gitFileActions(plugin.app, result, onDone);
+	const actions = gitFileActions(plugin, result, onDone);
 	for (const action of actions.open)
 		menu.addItem((item) =>
 			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
@@ -173,11 +181,11 @@ export function populateGitFileMenu(
 /** Obsidian のタブメニューには、サブメニューを使わず同じ操作を並べる。 */
 export function populateGitVersionPaneMenu(
 	menu: Menu,
-	app: App,
+	plugin: MyPalettePlugin,
 	result: GitFileResult,
 	hasSource: boolean,
 ): void {
-	const actions = gitFileActions(app, result, undefined, hasSource);
+	const actions = gitFileActions(plugin, result, undefined, hasSource);
 	menu.addSeparator();
 	for (const action of [...actions.open, ...actions.copy])
 		menu.addItem((item) =>
