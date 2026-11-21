@@ -13,7 +13,7 @@ import {
 	readVersion,
 } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
-import { openGitVersion } from "src/features/git/gitVersionOpening";
+import { GIT_VERSION_VIEW, openGitVersion } from "src/features/git/gitVersionOpening";
 import { openGitDiff } from "src/features/git/gitDiffOpening";
 import { gitDiffState } from "src/features/git/gitDiffState";
 import { restoreGitFile } from "src/features/git/restoreGitFile";
@@ -21,14 +21,26 @@ import { t } from "src/i18n";
 
 declare const electron: { shell: { openExternal(url: string): Promise<void> } };
 
-async function showVersion(app: App, root: string, hash: string, path: string): Promise<void> {
+async function showVersion(
+	app: App,
+	root: string,
+	hash: string,
+	path: string,
+	preview = false,
+): Promise<void> {
 	await readVersion(root, hash, path);
-	await openGitVersion(app.workspace.getLeaf("tab"), hash, path);
+	const leaf = preview
+		? (app.workspace
+				.getLeavesOfType(GIT_VERSION_VIEW)
+				.find((item) => item.view.getState().preview === true) ??
+			app.workspace.getLeaf("tab"))
+		: app.workspace.getLeaf("tab");
+	await openGitVersion(leaf, hash, path, preview);
 }
 
-export async function openGitFile(app: App, result: GitFileResult): Promise<void> {
+export async function openGitFile(app: App, result: GitFileResult, preview = false): Promise<void> {
 	const ref = contentReference(result.commit, result.change);
-	await showVersion(app, result.root, ref.hash, ref.path);
+	await showVersion(app, result.root, ref.hash, ref.path, preview);
 }
 
 function run(action: () => Promise<void>): void {

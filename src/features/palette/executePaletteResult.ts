@@ -44,7 +44,7 @@ export async function executePaletteResult(
 	if (result.mode === "git") {
 		if (action === "primary" && result.kind === "file") {
 			try {
-				await openGitFile(plugin.app, result);
+				await openGitFile(plugin.app, result, options.autoFocus === false);
 				finish(options);
 			} catch (error) {
 				options.showError(error instanceof Error ? error.message : String(error));

@@ -51,10 +51,22 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	await expect(file).toContainText("D");
 	await changes.locator(".prompt-input").fill("メモ");
 	await expect(file).toBeVisible();
+	await changes.locator(".prompt-input").press("ArrowRight");
+	await expect(page.locator(".my-palette-git-version .cm-content")).toContainText("昔の本文");
+	await expect(changes.locator(".prompt-input")).toBeFocused();
+	await changes.locator(".prompt-input").press("ArrowRight");
+	await expect
+		.poll(() =>
+			obsidian.evaluateApp(
+				() => app.workspace.getLeavesOfType("my-palette-git-version").length,
+			),
+		)
+		.toBe(1);
 	await closePalette(page);
 	await runPaletteCommand(obsidian, "open-home");
 	await expect(palette.locator(".prompt-input")).toHaveValue("メモ");
 	await expect(file).toBeVisible();
+	await palette.locator(".prompt-input").focus();
 	await page.keyboard.press("Escape");
 	await expect(palette.locator(".prompt-input")).toHaveValue("削除しました");
 	await expect(commit).toHaveClass(/is-active/);
@@ -99,8 +111,10 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	expect(uri.searchParams.get("commit")).toBe(parent);
 	expect(uri.searchParams.get("path")).toBe("過去のメモ.md");
 	await file.click();
+	await palette.locator(".prompt-input").focus();
 	await page.keyboard.press("Enter");
-	const content = page.locator(".my-palette-git-version .cm-content");
+	await expect(palette).toBeHidden();
+	const content = page.locator(".workspace-leaf.mod-active .my-palette-git-version .cm-content");
 	await expect(content).toContainText("昔の本文");
 	await content.click();
 	await page.keyboard.type("変更");

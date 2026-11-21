@@ -10,6 +10,7 @@ export { GIT_VERSION_VIEW } from "src/features/git/gitVersionOpening";
 interface VersionState {
 	hash: string;
 	path: string;
+	preview?: boolean;
 }
 
 function versionState(value: unknown): VersionState | undefined {
@@ -21,7 +22,7 @@ function versionState(value: unknown): VersionState | undefined {
 	} catch {
 		return;
 	}
-	return { hash: state.hash, path: state.path };
+	return { hash: state.hash, path: state.path, preview: state.preview === true };
 }
 
 export class GitVersionView extends ItemView {

@@ -10,7 +10,6 @@ import type { PaletteResult } from "src/core/results";
  */
 const NON_PREVIEWABLE_MODES: ReadonlySet<PaletteResult["mode"]> = new Set<PaletteResult["mode"]>([
 	"command",
-	"git",
 	"mode-entry",
 	"search-history",
 	"property",
@@ -24,5 +23,6 @@ const NON_PREVIEWABLE_MODES: ReadonlySet<PaletteResult["mode"]> = new Set<Palett
  * そのため、実行や編集になってしまう結果は対象外にする。
  */
 export function canPreviewResult(result: PaletteResult): boolean {
+	if (result.mode === "git") return result.kind === "file";
 	return !NON_PREVIEWABLE_MODES.has(result.mode);
 }

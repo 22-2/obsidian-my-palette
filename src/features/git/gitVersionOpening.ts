@@ -6,7 +6,12 @@ export async function openGitVersion(
 	leaf: WorkspaceLeaf,
 	hash: string,
 	path: string,
+	preview = false,
 ): Promise<void> {
-	await leaf.setViewState({ type: GIT_VERSION_VIEW, active: true, state: { hash, path } });
+	await leaf.setViewState({
+		type: GIT_VERSION_VIEW,
+		active: true,
+		state: { hash, path, preview },
+	});
 	await leaf.view.app.workspace.revealLeaf(leaf);
 }

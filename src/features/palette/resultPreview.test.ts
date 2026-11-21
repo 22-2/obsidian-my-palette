@@ -7,6 +7,10 @@ function result(mode: PaletteResult["mode"]): PaletteResult {
 }
 
 describe("canプレビュー結果", () => {
+	it("previews Git files but does not navigate into commits", () => {
+		expect(canPreviewResult({ ...result("git"), kind: "file" } as PaletteResult)).toBe(true);
+		expect(canPreviewResult({ ...result("git"), kind: "commit" } as PaletteResult)).toBe(false);
+	});
 	it.each([
 		"file",
 		"tab",
