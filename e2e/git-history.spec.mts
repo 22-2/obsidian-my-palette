@@ -14,6 +14,80 @@ import {
 
 test.use({ vaultOptions: pluginVaultOptions() });
 
+for (const surface of ["modal", "sidebar", "table"] as const) {
+	test(`${surface} middle-click opens deleted Git files in a read-only background tab`, async ({
+		obsidian,
+	}) => {
+		await obsidian.createNote("履歴.md", "削除前の本文\n");
+		const root = await obsidian.evaluateApp(() =>
+			(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+		);
+		const git = (...args: string[]) =>
+			execFileSync("git", args, { cwd: root, windowsHide: true });
+		git("init");
+		git("config", "user.name", "Tester");
+		git("config", "user.email", "test@example.com");
+		git("add", "--", "履歴.md");
+		git("commit", "-m", "追加");
+		const parent = git("rev-parse", "HEAD").toString().trim();
+		git("rm", "--", "履歴.md");
+		git("commit", "-m", "削除");
+		await obsidian.createNote("開いている.md", "現在の内容");
+		await obsidian.open("開いている.md");
+		const page = surface === "modal" ? await openHomeWith(obsidian, "git ") : obsidian.page;
+		if (surface !== "modal") {
+			await runPaletteCommand(
+				obsidian,
+				surface === "sidebar" ? "open-sidebar-palette" : "open-table-palette",
+			);
+		}
+		const palette =
+			surface === "modal"
+				? page.locator(".my-palette-suggest-modal").first()
+				: page.locator(".my-palette-view").last();
+		const input = palette.locator(".prompt-input");
+		if (surface !== "modal") await input.fill("git ");
+		await input.fill("削除");
+		const commit = palette.locator(".suggestion-item").filter({ hasText: "削除" });
+		await expect(commit).toBeVisible();
+		await commit.click({ button: "middle" });
+		expect(
+			await obsidian.evaluateApp(
+				() => app.workspace.getLeavesOfType("my-palette-git-version").length,
+			),
+		).toBe(0);
+		await commit.dblclick();
+		const file = palette.locator(".suggestion-item").filter({ hasText: "履歴.md" });
+		await expect(file).toBeVisible();
+		const activeBefore = await obsidian.evaluateApp(() =>
+			app.workspace.getMostRecentLeaf()?.view.getViewType(),
+		);
+		await file.click({ button: "middle" });
+		await expect
+			.poll(() =>
+				obsidian.evaluateApp(() =>
+					app.workspace
+						.getLeavesOfType("my-palette-git-version")
+						.map((leaf) => leaf.getViewState().state),
+				),
+			)
+			.toEqual([expect.objectContaining({ hash: parent, path: "履歴.md", preview: false })]);
+		await expect
+			.poll(() =>
+				obsidian.evaluateApp(() => app.workspace.getMostRecentLeaf()?.view.getViewType()),
+			)
+			.toBe(activeBefore);
+		await expect(file).toBeVisible();
+		await obsidian.evaluateApp(async () => {
+			const leaf = app.workspace.getLeavesOfType("my-palette-git-version")[0];
+			await app.workspace.revealLeaf(leaf);
+		});
+		const content = page.locator(".my-palette-git-version .cm-content");
+		await expect(content).toContainText("削除前の本文");
+		await expect(content).toHaveAttribute("contenteditable", "false");
+	});
+}
+
 test("opens committed content and copies a link to a deleted file", async ({ obsidian }) => {
 	await obsidian.createNote("過去のメモ.md", "昔の本文\n");
 	const root = await obsidian.evaluateApp(() =>

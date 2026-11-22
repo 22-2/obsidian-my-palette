@@ -1,9 +1,12 @@
 import { MarkdownView, TFile, type App, type WorkspaceLeaf } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
 import type MyPalettePlugin from "src/main";
-import type { PaletteResult } from "src/core/results";
+import type { GitFileResult, PaletteResult } from "src/core/results";
 import { executePaletteResult } from "src/features/palette/executePaletteResult";
 import { openPaletteResultInBackground } from "src/features/palette/backgroundResultActions";
+import { openGitFile } from "src/features/git/gitUi";
+
+vi.mock("src/features/git/gitUi", () => ({ openGitFile: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("obsidian", async () => ({
 	...(await import("src/ui/testing/obsidianDom")),
@@ -80,6 +83,21 @@ function result(
 			return { ...common, mode, file, line: 17 };
 	}
 }
+
+it("opens only Git file results in an inactive read-only tab", async () => {
+	const f = fixture();
+	const file = { mode: "git", kind: "file" } as GitFileResult;
+	vi.mocked(openGitFile).mockClear();
+	expect(await openPaletteResultInBackground(f.plugin, file)).toBe(true);
+	expect(openGitFile).toHaveBeenCalledExactlyOnceWith(f.plugin.app, file, false, false);
+	expect(
+		await openPaletteResultInBackground(f.plugin, {
+			mode: "git",
+			kind: "commit",
+		} as PaletteResult),
+	).toBe(false);
+	expect(openGitFile).toHaveBeenCalledTimes(1);
+});
 
 describe("メモの開始フォーカス", () => {
 	it.each(["file", "everything", "bookmark", "smart", "link", "backlink"] as const)(

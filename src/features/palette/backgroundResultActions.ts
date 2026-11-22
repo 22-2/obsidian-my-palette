@@ -6,6 +6,7 @@ import { getDesktopAdapter } from "src/platform/desktopAdapter";
 import type { PaletteResult } from "src/core/results";
 import { resolveExternalOpenTarget } from "src/features/palette/openTargets";
 import { t } from "src/i18n";
+import { openGitFile } from "src/features/git/gitUi";
 
 /**
  * 裏で開く操作には、モーダルの選択状態とは無関係なプラットフォームと Vault の確認がある。
@@ -30,6 +31,16 @@ async function openPaletteResultInBackgroundInternal(
 	result: PaletteResult,
 ): Promise<boolean> {
 	if (result.mode === "command") return false;
+	if (result.mode === "git") {
+		if (result.kind !== "file") return false;
+		try {
+			await openGitFile(plugin.app, result, false, false);
+			return true;
+		} catch (error) {
+			new Notice(error instanceof Error ? error.message : String(error));
+			return false;
+		}
+	}
 	if (result.mode === "bookmark") {
 		if (result.kind === "search" && result.query) {
 			await plugin.app.workspace.openLinkText(result.query, "", "tab", { active: false });

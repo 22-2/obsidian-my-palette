@@ -14,11 +14,12 @@ export async function openGitVersion(
 	path: string,
 	preview = false,
 	source?: GitVersionSource,
+	active = true,
 ): Promise<void> {
 	await leaf.setViewState({
 		type: GIT_VERSION_VIEW,
-		active: true,
+		active,
 		state: { hash, path, preview, source },
 	});
-	await leaf.view.app.workspace.revealLeaf(leaf);
+	if (active) await leaf.view.app.workspace.revealLeaf(leaf);
 }

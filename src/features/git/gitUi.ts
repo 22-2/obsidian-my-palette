@@ -34,23 +34,40 @@ async function showVersion(
 	path: string,
 	preview = false,
 	source?: GitVersionSource,
+	active = true,
 ): Promise<void> {
 	await readVersion(root, hash, path);
+	const previousLeaf = active ? undefined : app.workspace.getMostRecentLeaf();
 	const leaf = preview
 		? (app.workspace
 				.getLeavesOfType(GIT_VERSION_VIEW)
 				.find((item) => item.view.getState().preview === true) ??
 			app.workspace.getLeaf("tab"))
 		: app.workspace.getLeaf("tab");
-	await openGitVersion(leaf, hash, path, preview, source);
+	await openGitVersion(leaf, hash, path, preview, source, active);
+	if (previousLeaf && app.workspace.getMostRecentLeaf() === leaf)
+		app.workspace.setActiveLeaf(previousLeaf, { focus: false });
 }
 
-export async function openGitFile(app: App, result: GitFileResult, preview = false): Promise<void> {
+export async function openGitFile(
+	app: App,
+	result: GitFileResult,
+	preview = false,
+	active = true,
+): Promise<void> {
 	const ref = contentReference(result.commit, result.change);
-	await showVersion(app, result.root, ref.hash, ref.path, preview, {
-		commit: { hash: result.commit.hash, parents: result.commit.parents },
-		change: result.change,
-	});
+	await showVersion(
+		app,
+		result.root,
+		ref.hash,
+		ref.path,
+		preview,
+		{
+			commit: { hash: result.commit.hash, parents: result.commit.parents },
+			change: result.change,
+		},
+		active,
+	);
 }
 
 function run(action: () => Promise<void>): void {
