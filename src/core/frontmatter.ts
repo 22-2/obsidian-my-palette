@@ -47,6 +47,16 @@ export function normalizeFrontmatterPrior(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/**
+ * ノートの別名。`aliases: a` のように文字列1つでも、リストでも書ける。
+ * 空の別名は検索の対象にしない。
+ */
+export function normalizeFrontmatterAliases(value: unknown): string[] {
+	if (Array.isArray(value)) return value.map(String).filter((alias) => alias.trim().length > 0);
+	const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
+	return text.trim().length > 0 ? [text] : [];
+}
+
 /** Keywords are a string list; invalid elements must not become searchable text. */
 export function normalizeFrontmatterKeywords(value: unknown): string[] {
 	if (!Array.isArray(value)) return [];

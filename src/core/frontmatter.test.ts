@@ -1,10 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
 	mergeFrontmatterTags,
+	normalizeFrontmatterAliases,
 	normalizeFrontmatterKeywords,
 	normalizeFrontmatterTags,
 	removeFrontmatterTags,
 } from "src/core/frontmatter";
+
+describe("正規化Frontmatterエイリアス", () => {
+	it("リストでも文字列1つでも受け取り、空の別名は捨てます", () => {
+		expect(normalizeFrontmatterAliases(["Alpha", " ", "あるふぁ", 3])).toEqual([
+			"Alpha",
+			"あるふぁ",
+			"3",
+		]);
+		expect(normalizeFrontmatterAliases("Alpha")).toEqual(["Alpha"]);
+		expect(normalizeFrontmatterAliases(7)).toEqual(["7"]);
+	});
+
+	it("空や未設定の値、文字列でも数でもない値は空にします", () => {
+		expect(normalizeFrontmatterAliases(undefined)).toEqual([]);
+		expect(normalizeFrontmatterAliases("  ")).toEqual([]);
+		expect(normalizeFrontmatterAliases({ name: "x" })).toEqual([]);
+	});
+});
 
 describe("正規化Frontmatterキーワード", () => {
 	it("文字列配列のみを受け入れ、空または無効な要素をスキップします", () => {

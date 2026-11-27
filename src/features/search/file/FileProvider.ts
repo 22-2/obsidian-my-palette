@@ -16,7 +16,11 @@ import {
 	FILE_SORT_PRIORITIES,
 	type FileSortPriorities,
 } from "src/core/settingsModel";
-import { normalizeFrontmatterKeywords, normalizeFrontmatterPrior } from "src/core/frontmatter";
+import {
+	normalizeFrontmatterAliases,
+	normalizeFrontmatterKeywords,
+	normalizeFrontmatterPrior,
+} from "src/core/frontmatter";
 import {
 	EMPTY_EXCLUDED_FOLDER_SOURCE,
 	isExcludedFolder,
@@ -42,12 +46,6 @@ import { fileIcon } from "src/core/icons";
 /** Vault のイベントはフォルダーも報告する。フォルダーには拡張子がないので、キャストせずにファイルを見分ける。 */
 function isTFile(file: TAbstractFile): file is TFile {
 	return "extension" in file;
-}
-
-function aliases(value: unknown): string[] {
-	if (Array.isArray(value)) return value.map(String).filter((alias) => alias.trim().length > 0);
-	const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
-	return text.trim().length > 0 ? [text] : [];
 }
 
 export class FileProvider implements PaletteProvider<FileResult> {
@@ -150,7 +148,9 @@ export class FileProvider implements PaletteProvider<FileResult> {
 		if (this.app.vault.getAbstractFileByPath(file.path) !== file) return;
 		// すべての項目を残すので、拡張子の設定が変わっても、メモリ上のキャッシュを更新するだけで済む。
 		const metadata = this.app.metadataCache.getFileCache(file);
-		const fileAliases = aliases(metadata?.frontmatter?.aliases ?? metadata?.frontmatter?.alias);
+		const fileAliases = normalizeFrontmatterAliases(
+			metadata?.frontmatter?.aliases ?? metadata?.frontmatter?.alias,
+		);
 		const fileKeywords = normalizeFrontmatterKeywords(metadata?.frontmatter?.keywords);
 		const fileTags = normalizeTags([
 			...(metadata?.tags ?? []).map(({ tag }) => tag),
