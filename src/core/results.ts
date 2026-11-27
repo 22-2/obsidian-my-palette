@@ -137,11 +137,14 @@ export interface HeadingResult extends BaseResult {
 
 export interface BookmarkResult extends BaseResult {
 	mode: "bookmark";
-	kind: "file" | "search";
+	/** group はツリービューだけに並ぶ。選ぶと、そのグループの中へ入る。 */
+	kind: "file" | "search" | "group";
 	file?: TFile;
 	query?: string;
 	/** ブックマークプラグイン自身の項目。操作で名前の変更・移動・削除ができるように持つ。 */
 	entry?: BookmarkEntry;
+	/** group だけ: 最上位から、このグループまでのインデックスのパス。 */
+	groupPath?: readonly number[];
 }
 
 export interface SmartConnectionResult extends BaseResult {

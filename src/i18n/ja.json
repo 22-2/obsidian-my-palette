@@ -657,6 +657,8 @@
 	"bookmark.group.createNew": "新しいグループ: {title}",
 	"bookmark.group.createHint": "最上位にグループを作成",
 	"bookmark.group.outside": "どのグループにも属さない",
+	"bookmark.group.count": "{count} 件",
+	"bookmark.groupGone": "このグループは見つかりません。Esc で戻ってください。",
 	"everything.error.esNotFound": "es.exe が見つかりません({path})。設定でパスを確認してください。",
 	"everything.error.esTimeout": "es.exe の検索がタイムアウトしました。",
 	"everything.error.esIpc": "Everything に接続できません。Everything が起動しているか確認してください。",

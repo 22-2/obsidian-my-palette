@@ -83,7 +83,11 @@ export function createPaletteProviders(
 		options.openableFilesOnly,
 	);
 	const relatedFileProvider = new RelatedFileProvider(app, excludedFolders);
-	const bookmarkProvider = new BookmarkProvider(app, excludedFolders);
+	const bookmarkProvider = new BookmarkProvider(
+		app,
+		excludedFolders,
+		() => options.settings().bookmark.view,
+	);
 	const smartConnectionProvider = new SmartConnectionProvider(app, excludedFolders);
 	const tabProvider = new TabProvider(app);
 	const pluginProvider = new PluginProvider(app);

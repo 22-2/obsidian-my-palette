@@ -18,6 +18,8 @@ export interface PaletteSearchRequest {
 	sourceFiles?: readonly TFile[];
 	/** Git履歴のコミットを選んだ後は、そのコミットの変更ファイルを検索する。 */
 	gitCommit?: GitCommitResult;
+	/** ブックマークのツリービューで入ったグループ。最上位からのインデックスのパス。 */
+	bookmarkGroup?: readonly number[];
 }
 
 export interface PaletteProvider<TResult extends PaletteResult = PaletteResult> {
