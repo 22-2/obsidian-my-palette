@@ -83,10 +83,30 @@ export interface GlobalSearchInternals {
 	openGlobalSearch(query: string, active: boolean): void;
 }
 
+/** Base のビューの内部。表示している行の、ファイルを読むために使う。 */
+interface BaseViewInternals {
+	controller?: { view?: { data?: { data?: readonly { file?: { path?: unknown } }[] } } };
+}
+
 interface MarkdownViewInternals {
 	editMode?: {
 		highlightSearchMatches?: (ranges: EditorRange[]) => void;
 	};
+}
+
+/**
+ * 開いている Base が、いま表示しているファイルのパス。Base が開かれていなければ undefined。
+ * 最後に使ったタブが Base ならそれを、そうでなければ最初の Base のタブを読む。
+ */
+export function getBaseViewFilePaths(app: App): string[] | undefined {
+	const { workspace } = app;
+	const leaves = workspace.getLeavesOfType("bases");
+	const leaf =
+		leaves.find((candidate) => candidate === workspace.getMostRecentLeaf()) ?? leaves[0];
+	const rows = (leaf?.view as unknown as BaseViewInternals | undefined)?.controller?.view?.data
+		?.data;
+	if (!rows) return undefined;
+	return rows.flatMap(({ file }) => (typeof file?.path === "string" ? [file.path] : []));
 }
 
 function internals(app: App): AppInternals {

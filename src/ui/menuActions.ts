@@ -110,6 +110,32 @@ export const MENU_ACTIONS = {
 		icon: ICONS.removeBookmark,
 		id: "remove-from-bookmarks",
 	},
+	bookmarkAdd: { title: t("menu.bookmarkAdd"), icon: ICONS.addBookmark, id: "bookmark-add" },
+	bookmarkAddActive: {
+		title: t("menu.bookmarkAddActive"),
+		icon: ICONS.note,
+		id: "bookmark-add-active",
+	},
+	bookmarkCreateNote: {
+		title: t("menu.bookmarkCreateNote"),
+		icon: ICONS.newNote,
+		id: "bookmark-create-note",
+	},
+	bookmarkAddBase: {
+		title: t("menu.bookmarkAddBase"),
+		icon: ICONS.files,
+		id: "bookmark-add-base",
+	},
+	newBookmarkGroup: {
+		title: t("menu.newBookmarkGroup"),
+		icon: ICONS.newBookmarkGroup,
+		id: "new-bookmark-group",
+	},
+	copyBookmarkPaths: {
+		title: t("menu.copyBookmarkPaths"),
+		icon: ICONS.copyPath,
+		id: "copy-bookmark-paths",
+	},
 
 	editProperty: { title: t("menu.editProperty"), icon: ICONS.edit, id: "edit-property" },
 	openPropertyInSearch: {

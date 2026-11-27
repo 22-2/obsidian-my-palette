@@ -5,6 +5,7 @@ import {
 	bookmarkLabel,
 	countNestedBookmarks,
 	createBookmarkGroup,
+	createBookmarkGroupIn,
 	findContainingList,
 	listBookmarkGroups,
 	moveBookmarks,
@@ -145,6 +146,27 @@ describe("ブックマークグループの作成", () => {
 		const created = createBookmarkGroup(t.instance, " Later ", 7);
 		expect(created).toEqual({ type: "group", title: "Later", items: [], ctime: 7 });
 		expect(t.instance.items.at(-1)).toBe(created);
+	});
+});
+
+describe("グループの中へのグループの作成", () => {
+	it("指定したグループの中に追加し、最上位の同名グループとは別に扱う", () => {
+		const t = tree();
+		const { group, created } = createBookmarkGroupIn(t.instance, t.work, " Fresh ", 9);
+		expect(created).toBe(true);
+		expect(group).toEqual({ type: "group", title: "Fresh", items: [], ctime: 9 });
+		expect(t.work.items?.at(-1)).toBe(group);
+		// 最上位に Inner は無いので、Work の中の Inner とは別に作れる。
+		expect(createBookmarkGroupIn(t.instance, undefined, "inner").created).toBe(true);
+	});
+
+	it("同じグループに、大文字小文字を区別しない同名のグループがあれば作らない", () => {
+		const t = tree();
+		expect(createBookmarkGroupIn(t.instance, t.work, "INNER")).toEqual({
+			group: t.inner,
+			created: false,
+		});
+		expect(t.instance.onItemsChanged).not.toHaveBeenCalled();
 	});
 });
 

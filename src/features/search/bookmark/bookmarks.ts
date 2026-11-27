@@ -163,23 +163,33 @@ export function setBookmarkTitle(
 }
 
 /**
- * 最上位にグループを追加する。同じタイトル(大文字・小文字は区別しない)の既存の最上位グループがあれば
- * それを返す。既存の名前を入力しても、重複を作らないため。
+ * `parent`(undefined なら最上位)にグループを追加する。同じタイトル(大文字・小文字は区別しない)の
+ * 既存のグループがそこにあれば、作らずにそれを返す。既存の名前を入力しても、重複を作らないため。
  */
+export function createBookmarkGroupIn(
+	instance: BookmarksInstance,
+	parent: BookmarkEntry | undefined,
+	title: string,
+	now = Date.now(),
+): { group: BookmarkEntry; created: boolean } {
+	const name = title.trim();
+	const existing = targetList(instance, parent).find(
+		(item) =>
+			item.type === "group" &&
+			bookmarkLabel(item).toLocaleLowerCase() === name.toLocaleLowerCase(),
+	);
+	if (existing) return { group: existing, created: false };
+	const group: BookmarkEntry = { type: "group", title: name, items: [], ctime: now };
+	instance.addItem?.(group, parent);
+	persist(instance);
+	return { group, created: true };
+}
+
+/** 最上位にグループを追加する。同じタイトルの既存の最上位グループがあれば、それを返す。 */
 export function createBookmarkGroup(
 	instance: BookmarksInstance,
 	title: string,
 	now = Date.now(),
 ): BookmarkEntry {
-	const name = title.trim();
-	const existing = (instance.items ?? []).find(
-		(item) =>
-			item.type === "group" &&
-			bookmarkLabel(item).toLocaleLowerCase() === name.toLocaleLowerCase(),
-	);
-	if (existing) return existing;
-	const group: BookmarkEntry = { type: "group", title: name, items: [], ctime: now };
-	instance.addItem?.(group);
-	persist(instance);
-	return group;
+	return createBookmarkGroupIn(instance, undefined, title, now).group;
 }

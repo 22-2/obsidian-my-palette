@@ -48,7 +48,8 @@ import {
 	createBookmarkViewChoice,
 	syncBookmarkViewChoice,
 } from "src/features/palette/bookmarkViewChoice";
-import { bookmarkGroupPage } from "src/features/palette/bookmarkGroupPage";
+import { bookmarkGroupPage, bookmarkGroupPathOf } from "src/features/palette/bookmarkGroupPage";
+import { addBookmarkModeMenuItems } from "src/features/palette/actions/bookmarkModeMenu";
 import type { BookmarkView } from "src/core/bookmarkView";
 import type { MenuChoice, PanelChoice } from "src/ui/panelChoice";
 import type { PanelSwitch } from "src/ui/panelSwitch";
@@ -184,6 +185,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			focusInput: () => this.focusSearchInput(),
 			moveToSidebar: () => this.moveToSidebar(),
 			getSwitches: () => this.switches,
+			populateActions: (menu) => this.populateBookmarkActions(menu),
 			getChoices: () => this.choices(),
 			showHighlightOption: false,
 			showFileSearchOptions: true,
@@ -231,6 +233,18 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.ignoredToggle = undefined;
 		this.auditKindChoice = undefined;
 		this.bookmarkViewChoice = undefined;
+	}
+
+	/** ブックマークのモードの画面の操作を、オプションのメニューに加える。 */
+	private populateBookmarkActions(menu: PaletteMenu): void {
+		if (this.mode !== "bookmark") return;
+		addBookmarkModeMenuItems({
+			menu,
+			plugin: this.plugin,
+			groupPath: bookmarkGroupPathOf(this.session.current.route),
+			onBookmarksChanged: () => this.refreshSuggestions(),
+			onNoteActionDone: () => this.close(),
+		});
 	}
 
 	private choices(): MenuChoice[] {

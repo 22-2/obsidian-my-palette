@@ -82,6 +82,7 @@ export const ICONS = {
 	// 結果の種類
 	file: "file",
 	note: "file-text",
+	newNote: "file-plus",
 	files: "files",
 	folder: "folder",
 	vaultRoot: "folder-root",

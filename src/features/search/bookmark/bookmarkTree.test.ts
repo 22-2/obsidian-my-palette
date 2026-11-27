@@ -3,6 +3,8 @@ import type { BookmarkEntry } from "src/core/bookmarkEntry";
 import {
 	bookmarkChildren,
 	bookmarkDescendants,
+	bookmarkFilePaths,
+	bookmarkGroupAt,
 	bookmarkGroupTitles,
 	bookmarkListAt,
 } from "src/features/search/bookmark/bookmarkTree";
@@ -38,6 +40,31 @@ describe("bookmarkListAt", () => {
 		expect(bookmarkListAt(t.items, [9])).toBeUndefined();
 		expect(bookmarkListAt(t.items, [0])).toBeUndefined();
 		expect(bookmarkListAt(t.items, [1, 1])).toBeUndefined();
+	});
+});
+
+describe("bookmarkGroupAt", () => {
+	it("パスが指すグループそのものを返す", () => {
+		const t = tree();
+		expect(bookmarkGroupAt(t.items, [1])).toBe(t.work);
+		expect(bookmarkGroupAt(t.items, [1, 0])).toBe(t.inner);
+	});
+
+	it("最上位のパスや辿れないパスは undefined", () => {
+		const t = tree();
+		expect(bookmarkGroupAt(t.items, [])).toBeUndefined();
+		expect(bookmarkGroupAt(t.items, [0])).toBeUndefined();
+		expect(bookmarkGroupAt(t.items, [9])).toBeUndefined();
+	});
+});
+
+describe("bookmarkFilePaths", () => {
+	it("入れ子のグループの中も含め、ファイルのパスを木の順に重複なく並べる", () => {
+		const t = tree();
+		const again: BookmarkEntry = { type: "file", path: "b.md" };
+		t.inner.items?.push(again);
+		expect(bookmarkFilePaths(t.items)).toEqual(["notes/a.md", "b.md"]);
+		expect(bookmarkFilePaths(t.empty.items ?? [])).toEqual([]);
 	});
 });
 

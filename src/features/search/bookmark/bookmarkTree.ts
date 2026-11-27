@@ -32,6 +32,28 @@ export function bookmarkListAt(
 	return list;
 }
 
+/**
+ * `path` が指すグループの項目そのもの。追加や作成の親にする。
+ * 空のパスは最上位なので undefined。辿れないときも undefined になるので、有効かどうかは
+ * `bookmarkListAt` で確かめる。
+ */
+export function bookmarkGroupAt(
+	items: readonly BookmarkEntry[],
+	path: BookmarkGroupPath,
+): BookmarkEntry | undefined {
+	if (path.length === 0 || !bookmarkListAt(items, path)) return undefined;
+	const parentList = bookmarkListAt(items, path.slice(0, -1));
+	return parentList?.[path[path.length - 1]];
+}
+
+/** `list` の子孫のファイルのパスを、木の順に重複なく並べる。入れ子のグループの中も含む。 */
+export function bookmarkFilePaths(list: readonly BookmarkEntry[]): string[] {
+	const paths = bookmarkDescendants(list, []).flatMap(({ entry }) =>
+		entry.type === "file" && entry.path ? [entry.path] : [],
+	);
+	return [...new Set(paths)];
+}
+
 /** `path` に沿って辿ったグループのタイトル。辿れなければ undefined。 */
 export function bookmarkGroupTitles(
 	items: readonly BookmarkEntry[],

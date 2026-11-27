@@ -91,3 +91,38 @@ export class BookmarkTitleModal extends SelectionModal<SelectionItem> {
 		this.onSubmit(title);
 	}
 }
+
+/**
+ * 新しいグループの名前を入力する1行の欄。Enter で入力した名前のグループを作る。
+ * 空の入力では何もしない。
+ */
+export class BookmarkGroupNameModal extends SelectionModal<SelectionItem> {
+	constructor(
+		app: App,
+		destination: string,
+		private readonly onSubmit: (title: string) => void,
+	) {
+		super(
+			{
+				placeholder: t("bookmark.placeholder.newGroup"),
+				footerText: t("bookmark.footer.newGroup", { name: destination }),
+				search: (query) => [
+					{
+						label: query.trim()
+							? t("bookmark.newGroup.create", { title: query.trim() })
+							: t("bookmark.newGroup.hint"),
+						icon: ICONS.newBookmarkGroup,
+					},
+				],
+			},
+			app,
+		);
+	}
+
+	protected override async onItemActivated(): Promise<void> {
+		const title = this.inputEl.value.trim();
+		if (!title) return;
+		this.close();
+		this.onSubmit(title);
+	}
+}

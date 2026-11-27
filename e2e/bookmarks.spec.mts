@@ -221,3 +221,38 @@ test("removing a group in the tree asks first and takes its bookmarks with it", 
 	await page.keyboard.press("Control+Enter");
 	await expect.poll(() => bookmarkTree(obsidian)).toEqual([{ type: "file", path: "Alpha.md" }]);
 });
+
+test("the options menu creates a group and adds the active note inside the group being viewed", async ({
+	obsidian,
+}) => {
+	await seedBookmarkTree(obsidian);
+	await obsidian.evaluateApp(async () => {
+		const file = app.vault.getFileByPath("Alpha.md");
+		if (file) await app.workspace.getLeaf().openFile(file);
+	});
+	const page = await openHomeWith(obsidian, "bk ");
+	await chooseOption(page, "ツリー");
+	await page.locator(MODAL_INPUT).press("ArrowDown");
+	await page.locator(MODAL_INPUT).press("Enter");
+	await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep"]);
+
+	const optionsButton = page.locator(".my-palette-suggest-modal .my-palette-options-button");
+	await optionsButton.click();
+	await page.locator(".menu .menu-item").filter({ hasText: "グループを作成…" }).click();
+	await page.locator(MODAL_INPUT).last().fill("Later");
+	await page.locator(MODAL_INPUT).last().press("Enter");
+	await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep", "Later"]);
+
+	await optionsButton.click();
+	await page.locator(".menu .menu-item").filter({ hasText: "ブックマークに追加" }).click();
+	await page.locator(".menu .menu-item").filter({ hasText: "アクティブなノート" }).click();
+	await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep", "Later", "Alpha.md"]);
+
+	const reading = (await bookmarkTree(obsidian)).find((entry) => entry.title === "Reading");
+	expect(reading?.items?.map((entry) => entry.title ?? entry.path)).toEqual([
+		"Beta.md",
+		"Deep",
+		"Later",
+		"Alpha.md",
+	]);
+});
