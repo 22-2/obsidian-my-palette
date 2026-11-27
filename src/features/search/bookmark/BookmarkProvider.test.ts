@@ -11,11 +11,19 @@ function vaultFile(path: string): TFile {
 	return Object.assign(new TFile(), { path });
 }
 
-function fixture(items: BookmarkEntry[], view: BookmarkView, existingPaths: string[]) {
+function fixture(
+	items: BookmarkEntry[],
+	view: BookmarkView,
+	existingPaths: string[],
+	frontmatterByPath: Record<string, Record<string, unknown>> = {},
+) {
 	const files = new Map(existingPaths.map((path) => [path, vaultFile(path)]));
 	const app = {
 		internalPlugins: { getEnabledPluginById: () => ({ items }) },
 		vault: { getAbstractFileByPath: (path: string) => files.get(path) ?? null },
+		metadataCache: {
+			getFileCache: (file: TFile) => ({ frontmatter: frontmatterByPath[file.path] }),
+		},
 	} as unknown as App;
 	return new BookmarkProvider(app, undefined, () => view);
 }
@@ -126,5 +134,48 @@ describe("BookmarkProvider のツリービュー", () => {
 				bookmarkGroup: [5],
 			}),
 		).rejects.toThrow("このグループは見つかりません");
+	});
+});
+
+describe("BookmarkProvider のエイリアス", () => {
+	const frontmatter = {
+		"notes/a.md": { aliases: ["あるふぁ", "Alpha"] },
+		"b.md": { alias: "ビー" },
+	};
+
+	it("ファイルの別名を、名前の横に並べる", async () => {
+		const t = tree();
+		const results = await fixture(t.items, "flat", EXISTING, frontmatter).search({
+			mode: "bookmark",
+			query: "",
+		});
+		expect(results.map(({ primary }) => primary)).toEqual([
+			"notes/a.md / あるふぁ / Alpha",
+			"Work › Inner › Bee / ビー",
+			"Work › tag:#x",
+		]);
+	});
+
+	it("別名でもブックマークを見つけられる", async () => {
+		const t = tree();
+		const provider = fixture(t.items, "flat", EXISTING, frontmatter);
+		const results = await provider.search({ mode: "bookmark", query: "あるふぁ" });
+		expect(results.map(({ primary }) => primary)).toEqual(["notes/a.md / あるふぁ / Alpha"]);
+	});
+
+	it("ツリービューの検索でも、別名で見つけられる", async () => {
+		const t = tree();
+		const provider = fixture(t.items, "tree", EXISTING, frontmatter);
+		const results = await provider.search({ mode: "bookmark", query: "ビー" });
+		expect(results.map(({ primary }) => primary)).toEqual(["Work › Inner › Bee / ビー"]);
+	});
+
+	it("別名の無いファイルは、名前だけを出す", async () => {
+		const t = tree();
+		const results = await fixture(t.items, "tree", EXISTING).search({
+			mode: "bookmark",
+			query: "",
+		});
+		expect(results[0].primary).toBe("notes/a.md");
 	});
 });

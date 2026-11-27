@@ -8,6 +8,7 @@ import {
 import type { BookmarkResult } from "src/core/results";
 import type { PaletteProvider, PaletteSearchRequest } from "src/core/PaletteProvider";
 import { searchFuzzyQuery } from "src/core/fuzzyQuery";
+import { normalizeFrontmatterAliases } from "src/core/frontmatter";
 import type { BookmarkView } from "src/core/bookmarkView";
 import {
 	BOOKMARK_PATH_SEPARATOR,
@@ -101,11 +102,14 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 		if (item.type === "file" && item.path) {
 			const file = this.app.vault.getAbstractFileByPath(item.path);
 			if (!(file instanceof TFile)) return [];
+			// Why: ファイル検索と同じく、別名を名前の横に並べる。別名でも見つかり、なぜ見つかったかも分かる。
+			const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			const aliases = normalizeFrontmatterAliases(frontmatter?.aliases ?? frontmatter?.alias);
 			return [
 				{
 					id: `bookmark:file:${item.path}:${display}`,
 					mode: "bookmark",
-					primary: display,
+					primary: [display, ...aliases].join(" / "),
 					secondary: item.path,
 					icon: ICONS.bookmark,
 					kind: "file",

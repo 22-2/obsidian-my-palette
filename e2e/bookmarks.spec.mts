@@ -256,3 +256,26 @@ test("the options menu creates a group and adds the active note inside the group
 		"Alpha.md",
 	]);
 });
+
+test("Bookmarks shows a note's aliases next to its name and finds it by them", async ({
+	obsidian,
+}) => {
+	await obsidian.createNote("Alpha.md", "---\naliases: [あるふぁ]\n---\nalpha");
+	await obsidian.evaluateApp(() => {
+		const instance = (
+			app as unknown as {
+				internalPlugins: {
+					getEnabledPluginById(id: string): { addItem(item: unknown): void };
+				};
+			}
+		).internalPlugins.getEnabledPluginById("bookmarks");
+		instance.addItem({ type: "file", path: "Alpha.md", ctime: 1 });
+	});
+	const page = await openHomeWith(obsidian, "bk ");
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md / あるふぁ"]);
+
+	await page.locator(MODAL_INPUT).fill("あるふぁ");
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md / あるふぁ"]);
+	await page.locator(MODAL_INPUT).fill("zzz");
+	await expect.poll(() => rowLabels(page)).toEqual([]);
+});
