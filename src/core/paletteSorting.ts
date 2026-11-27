@@ -1,4 +1,4 @@
-import type { App } from "obsidian";
+import type { App, TFile } from "obsidian";
 import type { PaletteResult } from "src/core/results";
 import { normalizeFrontmatterPrior } from "src/core/frontmatter";
 import { t } from "src/i18n";
@@ -13,7 +13,7 @@ export const PALETTE_SORT_KEYS = [
 ] as const;
 
 export type PaletteSortKey = (typeof PALETTE_SORT_KEYS)[number];
-export type PaletteSortMode = "file" | "link" | "backlink";
+export type PaletteSortMode = "file" | "link" | "backlink" | "bookmark";
 
 export interface PaletteSort {
 	key: PaletteSortKey;
@@ -34,12 +34,24 @@ const SORT_LABELS: Record<PaletteSortKey, string> = {
 	prior: t("sorting.prior"),
 };
 
-type SortablePaletteResult = Extract<PaletteResult, { mode: "file" | "link" | "backlink" }>;
+/** ブックマークは、ファイルを指す行だけが並べ替えの対象。検索とグループの行は動かさない。 */
+type SortablePaletteResult =
+	| Extract<PaletteResult, { mode: "file" | "link" | "backlink" }>
+	| (Extract<PaletteResult, { mode: "bookmark" }> & { file: TFile });
+
+function isSortableResult(result: PaletteResult): result is SortablePaletteResult {
+	return (
+		result.mode === "file" ||
+		result.mode === "link" ||
+		result.mode === "backlink" ||
+		(result.mode === "bookmark" && result.file !== undefined)
+	);
+}
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 export function isPaletteSortableMode(mode: string): mode is PaletteSortMode {
-	return mode === "file" || mode === "link" || mode === "backlink";
+	return mode === "file" || mode === "link" || mode === "backlink" || mode === "bookmark";
 }
 
 export function defaultSortDirection(key: PaletteSortKey): boolean {
@@ -76,8 +88,7 @@ export function sortPaletteResults(
 		value: string | number | undefined;
 	}> = [];
 	for (const [index, result] of results.entries()) {
-		if (result.mode !== "file" && result.mode !== "link" && result.mode !== "backlink")
-			continue;
+		if (!isSortableResult(result)) continue;
 		indexes.push(index);
 		rows.push({ result, index, value: sortValue(app, result, sorting.key, recent) });
 	}

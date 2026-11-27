@@ -279,3 +279,32 @@ test("Bookmarks shows a note's aliases next to its name and finds it by them", a
 	await page.locator(MODAL_INPUT).fill("zzz");
 	await expect.poll(() => rowLabels(page)).toEqual([]);
 });
+
+test("Bookmarks sorts the bookmarked notes from the status bar and leaves groups in place", async ({
+	obsidian,
+}) => {
+	await seedBookmarkTree(obsidian);
+	// A file after the group, so ordering the files has to step around it.
+	await obsidian.evaluateApp(() => {
+		const instance = (
+			app as unknown as {
+				internalPlugins: {
+					getEnabledPluginById(id: string): { addItem(item: unknown): void };
+				};
+			}
+		).internalPlugins.getEnabledPluginById("bookmarks");
+		instance.addItem({ type: "file", path: "Gamma.md", ctime: 1 });
+	});
+	const page = await openHomeWith(obsidian, "bk ");
+	await chooseOption(page, "ツリー");
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md", "Reading", "Gamma.md"]);
+
+	// The sort button reads "default" until a key is picked. Picking the same key again reverses it.
+	const sortButton = page.locator(".my-palette-suggest-modal .my-palette-status-bar__sort");
+	await expect(sortButton).toHaveText("標準の順序");
+	await sortButton.click();
+	await menuItems(page).filter({ hasText: "名前" }).click();
+	await expect(sortButton).toContainText("名前");
+	await menuItems(page).filter({ hasText: "名前" }).click();
+	await expect.poll(() => rowLabels(page)).toEqual(["Gamma.md", "Reading", "Alpha.md"]);
+});
