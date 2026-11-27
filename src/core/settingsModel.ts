@@ -315,6 +315,10 @@ export interface AuditSettings {
 export interface BookmarkSettings {
 	/** ブックマークのモードの表示形式。オプションのメニューで選び、すべての画面で共有する。 */
 	view: BookmarkView;
+	/** ツリービューで、最後に見ていたグループから始める。 */
+	resumeGroup: boolean;
+	/** 最後に見ていたグループの、最上位からのタイトル。空なら最上位。resumeGroup が真のときだけ更新する。 */
+	lastGroup: string[];
 }
 
 export const DEFAULT_SETTINGS: MyPaletteSettings = {
@@ -381,5 +385,5 @@ export const DEFAULT_SETTINGS: MyPaletteSettings = {
 		vaultExtensions: ["md", "canvas", "base"],
 	},
 	audit: { kind: "orphaned-files" },
-	bookmark: { view: "flat" },
+	bookmark: { view: "flat", resumeGroup: false, lastGroup: [] },
 };

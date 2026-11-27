@@ -325,3 +325,46 @@ test("a pinned bookmark stays at the top and can be unpinned", async ({ obsidian
 	await menuItems(page).filter({ hasText: "ピン留めを解除" }).click();
 	await expect.poll(() => rowLabels(page)).toEqual(original);
 });
+
+test.describe("starting where the Bookmarks tree was left", () => {
+	test.use({
+		vaultOptions: pluginVaultOptions({
+			bookmark: { view: "tree", resumeGroup: true, lastGroup: ["Reading", "Deep"] },
+		}),
+	});
+
+	test("opens in the remembered group, and Escape climbs to the top", async ({ obsidian }) => {
+		await seedBookmarkTree(obsidian);
+		const page = await openHomeWith(obsidian, "bk ");
+		await expect.poll(() => rowLabels(page)).toEqual(["Gamma.md"]);
+		await expect(page.locator(MODAL_INPUT)).toHaveAttribute(
+			"placeholder",
+			"「Reading › Deep」の中を検索",
+		);
+
+		await page.locator(MODAL_INPUT).press("Escape");
+		await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md", "Reading"]);
+	});
+
+	test("remembers the group the palette was left in", async ({ obsidian }) => {
+		await seedBookmarkTree(obsidian);
+		const page = await openHomeWith(obsidian, "bk ");
+		await expect.poll(() => rowLabels(page)).toEqual(["Gamma.md"]);
+		await page.locator(MODAL_INPUT).press("Escape");
+		await page.locator(MODAL_INPUT).press("ArrowDown");
+		await page.locator(MODAL_INPUT).press("Enter");
+		await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep"]);
+
+		await expect
+			.poll(async () =>
+				obsidian.evaluateApp(async (pluginId) => {
+					const raw = await app.vault.adapter.read(
+						`.obsidian/plugins/${pluginId}/data.json`,
+					);
+					return (JSON.parse(raw) as { bookmark?: { lastGroup?: string[] } }).bookmark
+						?.lastGroup;
+				}, PLUGIN_ID),
+			)
+			.toEqual(["Reading"]);
+	});
+});

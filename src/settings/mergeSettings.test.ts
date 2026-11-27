@@ -455,9 +455,33 @@ describe("監査モードのエイリアス", () => {
 });
 
 describe("ブックマーク設定", () => {
-	it("既定ではフラットビューです", () => {
-		expect(mergeSettings({}).bookmark).toEqual({ view: "flat" });
+	it("既定ではフラットビューで、最後のグループは覚えない", () => {
+		expect(mergeSettings({}).bookmark).toEqual({
+			view: "flat",
+			resumeGroup: false,
+			lastGroup: [],
+		});
 		expect(DEFAULT_SETTINGS.bookmark.view).toBe("flat");
+	});
+
+	it("最後に見たグループの設定と、グループのタイトルを保持する", () => {
+		const { bookmark } = mergeSettings({
+			bookmark: { view: "tree", resumeGroup: true, lastGroup: ["Work", "Inner"] },
+		});
+		expect(bookmark).toEqual({
+			view: "tree",
+			resumeGroup: true,
+			lastGroup: ["Work", "Inner"],
+		});
+	});
+
+	it("壊れた最後のグループの設定は、既定に戻して文字列以外のタイトルは捨てる", () => {
+		expect(
+			mergeSettings({ bookmark: { resumeGroup: "yes", lastGroup: "Work" } }).bookmark,
+		).toMatchObject({ resumeGroup: false, lastGroup: [] });
+		expect(
+			mergeSettings({ bookmark: { lastGroup: ["Work", 3, null] } }).bookmark.lastGroup,
+		).toEqual(["Work"]);
 	});
 
 	it("保存された表示形式を保持します", () => {

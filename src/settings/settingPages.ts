@@ -186,6 +186,13 @@ function createModesPage(plugin: SettingsHost, helpers: SettingPageHelpers): Pag
 					isModeIntegrationReady(mode.id, plugin.integrationAvailability.current),
 			})),
 		),
+		helpers.group(t("settings.bookmark.group"), [
+			{
+				name: t("settings.bookmark.resume.name"),
+				desc: t("settings.bookmark.resume.desc"),
+				...helpers.control("toggle", "bookmark.resumeGroup"),
+			},
+		]),
 	]);
 }
 

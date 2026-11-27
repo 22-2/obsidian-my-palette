@@ -476,3 +476,164 @@ describe("ブックマークのピン留め", () => {
 		session.dispose();
 	});
 });
+
+describe("ブックマークの開始位置", () => {
+	async function bookmarkHost(options: {
+		view: "flat" | "tree";
+		resume: boolean;
+		lastGroup: string[];
+	}) {
+		const saveSettings = vi.fn();
+		const search = vi.fn().mockResolvedValue([]);
+		const items = [
+			{ type: "file", path: "a.md" },
+			{
+				type: "group",
+				title: "Work",
+				items: [{ type: "group", title: "Inner", items: [] }],
+			},
+		];
+		const { plugin } = await host();
+		plugin.settings.bookmark = {
+			view: options.view,
+			resumeGroup: options.resume,
+			lastGroup: options.lastGroup,
+		};
+		Object.assign(plugin, {
+			saveSettings,
+			app: { internalPlugins: { getEnabledPluginById: () => ({ items }) } },
+		});
+		plugin.providers.bookmark = { search };
+		return { plugin, saveSettings, search };
+	}
+
+	it("最後に見たグループが設定されていれば、モードに入った直後にそのグループへ入る", async () => {
+		const { plugin, search } = await bookmarkHost({
+			view: "tree",
+			resume: true,
+			lastGroup: ["Work", "Inner"],
+		});
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		await session.search();
+		expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ bookmarkGroup: [1, 0] }));
+		expect(session.current.route).toMatchObject({
+			page: { kind: "bookmark-group", titles: ["Work", "Inner"] },
+		});
+		// Esc は、まず最上位へ戻る。
+		expect(session.returnFromPage()?.route).toEqual({ kind: "mode", modeId: "bookmarks" });
+		await session.search();
+		expect(search).toHaveBeenLastCalledWith(
+			expect.objectContaining({ bookmarkGroup: undefined }),
+		);
+		session.dispose();
+	});
+
+	it("入った直後に1回だけ行い、最上位へ戻ったあとの検索では入り直さない", async () => {
+		const { plugin, search } = await bookmarkHost({
+			view: "tree",
+			resume: true,
+			lastGroup: ["Work"],
+		});
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		await session.search();
+		session.returnFromPage();
+		await session.search("q");
+		expect(search).toHaveBeenLastCalledWith(
+			expect.objectContaining({ bookmarkGroup: undefined, query: "q" }),
+		);
+		session.dispose();
+	});
+
+	it("エイリアスで直接入っても、入力を残したままグループへ入る", async () => {
+		const { plugin, search } = await bookmarkHost({
+			view: "tree",
+			resume: true,
+			lastGroup: ["Work"],
+		});
+		const session = new PaletteSearchSession(plugin, { modeEntries: true });
+		await session.search("bk memo");
+		expect(search).toHaveBeenLastCalledWith(
+			expect.objectContaining({ bookmarkGroup: [1], query: "memo" }),
+		);
+		session.dispose();
+	});
+
+	it("覚えたグループが無くなっていれば、見つかった範囲の上のグループから始める", async () => {
+		const { plugin, search } = await bookmarkHost({
+			view: "tree",
+			resume: true,
+			lastGroup: ["Work", "Gone"],
+		});
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		await session.search();
+		expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ bookmarkGroup: [1] }));
+		session.dispose();
+	});
+
+	it("設定がオフ、またはフラットビューなら、最上位から始める", async () => {
+		for (const options of [
+			{ view: "tree" as const, resume: false, lastGroup: ["Work"] },
+			{ view: "flat" as const, resume: true, lastGroup: ["Work"] },
+			{ view: "tree" as const, resume: true, lastGroup: [] },
+		]) {
+			const { plugin, search, saveSettings } = await bookmarkHost(options);
+			const session = new PaletteSearchSession(plugin);
+			session.enterMode("bookmarks");
+			await session.search();
+			expect(search).toHaveBeenLastCalledWith(
+				expect.objectContaining({ bookmarkGroup: undefined }),
+			);
+			expect(saveSettings).not.toHaveBeenCalled();
+			session.dispose();
+		}
+	});
+
+	it("見ているグループを覚えて保存し、同じ場所では保存し直さない", async () => {
+		const { plugin, saveSettings } = await bookmarkHost({
+			view: "tree",
+			resume: true,
+			lastGroup: [],
+		});
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		await session.search();
+		expect(saveSettings).not.toHaveBeenCalled();
+
+		session.enterPage(
+			{ kind: "bookmark-group", path: [1], titles: ["Work"] },
+			{ activeIndex: 0, scrollTop: 0 },
+		);
+		await session.search();
+		expect(plugin.settings.bookmark.lastGroup).toEqual(["Work"]);
+		expect(saveSettings).toHaveBeenCalledOnce();
+		await session.search("again");
+		expect(saveSettings).toHaveBeenCalledOnce();
+
+		session.returnFromPage();
+		await session.search();
+		expect(plugin.settings.bookmark.lastGroup).toEqual([]);
+		expect(saveSettings).toHaveBeenCalledTimes(2);
+		session.dispose();
+	});
+
+	it("設定がオフなら、見ているグループを覚えない", async () => {
+		const { plugin, saveSettings } = await bookmarkHost({
+			view: "tree",
+			resume: false,
+			lastGroup: [],
+		});
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		session.enterPage(
+			{ kind: "bookmark-group", path: [1], titles: ["Work"] },
+			{ activeIndex: 0, scrollTop: 0 },
+		);
+		await session.search();
+		expect(plugin.settings.bookmark.lastGroup).toEqual([]);
+		expect(saveSettings).not.toHaveBeenCalled();
+		session.dispose();
+	});
+});

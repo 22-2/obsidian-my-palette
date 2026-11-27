@@ -24,7 +24,11 @@ import {
 import type { GitCommitResult, ModeEntryResult } from "src/core/results";
 import { t } from "src/i18n";
 import { ICONS } from "src/core/icons";
-import { BOOKMARK_PATH_SEPARATOR } from "src/features/search/bookmark/bookmarks";
+import {
+	BOOKMARK_PATH_SEPARATOR,
+	getBookmarksInstance,
+} from "src/features/search/bookmark/bookmarks";
+import { bookmarkGroupPathByTitles } from "src/features/search/bookmark/bookmarkTree";
 import { sortHomeItems } from "src/features/palette/homeItems";
 import {
 	isPaletteSortableMode,
@@ -117,6 +121,8 @@ export class PaletteSearchSession {
 	private disposed = false;
 	private readonly listsModes: boolean;
 	private route: PaletteRoute = { kind: "home" };
+	/** ブックマークのモードに入った直後で、最後に見たグループへ入るかどうかをまだ決めていない。 */
+	private pendingBookmarkResume = false;
 	private readonly navigation: PaletteNavigationFrame[] = [];
 	private sourceFile?: TFile;
 	private readonly sourceFiles?: readonly TFile[];
@@ -146,6 +152,7 @@ export class PaletteSearchSession {
 		if (initialRoute) this.route = initialRoute;
 		else if (definition) this.route = { kind: "mode", modeId: definition.id };
 		if (definition && !initialRoute) this.plugin.homeItems?.record(`mode:${definition.id}`);
+		this.pendingBookmarkResume = !initialRoute && definition?.id === "bookmarks";
 		if (initialNavigation) this.navigation.push(...initialNavigation);
 		this.sourceFile = sourceFile;
 		this.sourceFiles = sourceFiles;
@@ -179,6 +186,7 @@ export class PaletteSearchSession {
 		this.navigation.length = 0;
 		this.route = modeId === "other" ? { kind: "other" } : { kind: "mode", modeId };
 		if (modeId !== "other") this.plugin.homeItems?.record(`mode:${modeId}`);
+		this.pendingBookmarkResume = modeId === "bookmarks";
 		this.state = { ...this.state, input: query, route: this.route };
 	}
 
@@ -186,6 +194,7 @@ export class PaletteSearchSession {
 	returnToHome(): void {
 		this.navigation.length = 0;
 		this.route = { kind: "home" };
+		this.pendingBookmarkResume = false;
 		this.state = { ...this.state, input: "", route: this.route };
 	}
 
@@ -293,6 +302,8 @@ export class PaletteSearchSession {
 		const generation = ++this.generation;
 		this.historyCommittedGeneration = -1;
 		input = this.applyDirectModeEntry(input);
+		this.resumeBookmarkGroup(input);
+		this.rememberBookmarkGroup();
 		const parsed = this.parse(input);
 		const includeIgnored = this.includesIgnored(parsed);
 		// Why: バックグラウンドの再読み込み(自動保存、メタデータの変更)は同じ入力を再実行する。
@@ -448,8 +459,44 @@ export class PaletteSearchSession {
 		);
 		if (!entry) return input;
 		this.route = { kind: "mode", modeId: entry.modeId };
+		this.pendingBookmarkResume = entry.modeId === "bookmarks";
 		this.plugin.homeItems?.record(`mode:${entry.modeId}`);
 		return entry.query;
+	}
+
+	/**
+	 * ツリービューで「最後に見たグループから始める」が有効なら、ブックマークのモードに入った直後に、
+	 * そのグループへ入る。入った直後の検索で1回だけ行い、Esc では最上位へ戻れる。
+	 */
+	private resumeBookmarkGroup(input: string): void {
+		if (!this.pendingBookmarkResume) return;
+		this.pendingBookmarkResume = false;
+		const { route } = this;
+		const { bookmark } = this.plugin.settings;
+		if (route.kind !== "mode" || route.modeId !== "bookmarks" || route.page) return;
+		if (bookmark.view !== "tree" || !bookmark.resumeGroup) return;
+		const { path, titles } = bookmarkGroupPathByTitles(
+			getBookmarksInstance(this.plugin.app)?.items ?? [],
+			bookmark.lastGroup,
+		);
+		if (path.length === 0) return;
+		this.navigation.push({ route, input, view: { activeIndex: 0, scrollTop: 0 } });
+		this.route = { ...route, page: { kind: "bookmark-group", path, titles } };
+	}
+
+	/** いま見ているグループを覚える。閉じたあとの次のパレットが、同じグループから始められるように。 */
+	private rememberBookmarkGroup(): void {
+		const { route } = this;
+		const { bookmark } = this.plugin.settings;
+		if (route.kind !== "mode" || route.modeId !== "bookmarks") return;
+		if (bookmark.view !== "tree" || !bookmark.resumeGroup) return;
+		const titles = route.page?.kind === "bookmark-group" ? [...route.page.titles] : [];
+		const unchanged =
+			titles.length === bookmark.lastGroup.length &&
+			titles.every((title, index) => title === bookmark.lastGroup[index]);
+		if (unchanged) return;
+		bookmark.lastGroup = titles;
+		void this.plugin.saveSettings();
 	}
 
 	/** 接頭辞付きの形。覚えた入力が同じモードで開き直せるようにする。 */

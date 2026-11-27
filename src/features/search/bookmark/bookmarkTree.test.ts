@@ -5,6 +5,7 @@ import {
 	bookmarkDescendants,
 	bookmarkFilePaths,
 	bookmarkGroupAt,
+	bookmarkGroupPathByTitles,
 	bookmarkGroupTitles,
 	bookmarkListAt,
 } from "src/features/search/bookmark/bookmarkTree";
@@ -55,6 +56,33 @@ describe("bookmarkGroupAt", () => {
 		expect(bookmarkGroupAt(t.items, [])).toBeUndefined();
 		expect(bookmarkGroupAt(t.items, [0])).toBeUndefined();
 		expect(bookmarkGroupAt(t.items, [9])).toBeUndefined();
+	});
+});
+
+describe("bookmarkGroupPathByTitles", () => {
+	it("タイトルをたどって、入れ子のグループへのパスを求める", () => {
+		const t = tree();
+		expect(bookmarkGroupPathByTitles(t.items, ["Work", "Inner"])).toEqual({
+			path: [1, 0],
+			titles: ["Work", "Inner"],
+		});
+		expect(bookmarkGroupPathByTitles(t.items, [])).toEqual({ path: [], titles: [] });
+	});
+
+	it("途中で見つからなければ、見つかった範囲で止める", () => {
+		const t = tree();
+		expect(bookmarkGroupPathByTitles(t.items, ["Work", "Gone", "Inner"])).toEqual({
+			path: [1],
+			titles: ["Work"],
+		});
+		expect(bookmarkGroupPathByTitles(t.items, ["Gone"])).toEqual({ path: [], titles: [] });
+	});
+
+	it("同じタイトルが並ぶときは、最初のグループを選び、ファイルは無視する", () => {
+		const first: BookmarkEntry = { type: "group", title: "Same", items: [] };
+		const second: BookmarkEntry = { type: "group", title: "Same", items: [] };
+		const file: BookmarkEntry = { type: "file", path: "Same.md", title: "Same" };
+		expect(bookmarkGroupPathByTitles([file, first, second], ["Same"]).path).toEqual([1]);
 	});
 });
 

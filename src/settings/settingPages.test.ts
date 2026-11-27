@@ -60,10 +60,16 @@ describe("設定ページのレイアウト", () => {
 		]);
 
 		const [general, modes, fileSearch, hotkeys, integrations] = pages.filter(isPage);
-		expect(groupsOf(modes).map((group) => group.heading)).toEqual(["検索モード"]);
+		expect(groupsOf(modes).map((group) => group.heading)).toEqual([
+			"検索モード",
+			"ブックマーク",
+		]);
 		expect(
 			groupsOf(modes)[0].items?.map((item) => ("name" in item ? item.name : undefined)),
 		).toEqual(PALETTE_MODES.map((mode) => mode.title));
+		expect(
+			groupsOf(modes)[1].items?.map((item) => ("name" in item ? item.name : undefined)),
+		).toEqual(["最後に見たグループから始める"]);
 		// The table is one row item; its contents are drawn by renderShortcutsTable.
 		expect(groupsOf(hotkeys).map((group) => group.heading)).toEqual([
 			"パレットとセレクターのショートカット",

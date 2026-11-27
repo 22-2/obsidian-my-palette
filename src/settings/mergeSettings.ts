@@ -193,7 +193,16 @@ function normalizeBookmark(source: Record<string, unknown>): BookmarkSettings {
 		source.bookmark && typeof source.bookmark === "object"
 			? (source.bookmark as Record<string, unknown>)
 			: {};
-	return { view: isBookmarkView(raw.view) ? raw.view : DEFAULT_SETTINGS.bookmark.view };
+	return {
+		view: isBookmarkView(raw.view) ? raw.view : DEFAULT_SETTINGS.bookmark.view,
+		resumeGroup:
+			typeof raw.resumeGroup === "boolean"
+				? raw.resumeGroup
+				: DEFAULT_SETTINGS.bookmark.resumeGroup,
+		lastGroup: Array.isArray(raw.lastGroup)
+			? raw.lastGroup.filter((title): title is string => typeof title === "string")
+			: [...DEFAULT_SETTINGS.bookmark.lastGroup],
+	};
 }
 
 function normalizeAudit(source: Record<string, unknown>): AuditSettings {

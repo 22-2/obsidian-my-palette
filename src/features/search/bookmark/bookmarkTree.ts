@@ -46,6 +46,30 @@ export function bookmarkGroupAt(
 	return parentList?.[path[path.length - 1]];
 }
 
+/**
+ * タイトルをたどって、最上位から入れ子のグループへのパスを求める。同じタイトルが並ぶときは最初のもの。
+ * 途中でタイトルのグループが見つからなければ、そこまでに見つかった範囲で止める(空なら最上位)。
+ * Why: 覚えたグループが名前の変更や削除で無くなっても、その上のグループからは始められるため。
+ */
+export function bookmarkGroupPathByTitles(
+	items: readonly BookmarkEntry[],
+	titles: readonly string[],
+): { path: number[]; titles: string[] } {
+	const path: number[] = [];
+	const found: string[] = [];
+	let list = items;
+	for (const title of titles) {
+		const index = list.findIndex(
+			(entry) => entry.type === "group" && bookmarkLabel(entry) === title,
+		);
+		if (index < 0) break;
+		path.push(index);
+		found.push(title);
+		list = list[index].items ?? [];
+	}
+	return { path, titles: found };
+}
+
 /** `list` の子孫のファイルのパスを、木の順に重複なく並べる。入れ子のグループの中も含む。 */
 export function bookmarkFilePaths(list: readonly BookmarkEntry[]): string[] {
 	const paths = bookmarkDescendants(list, []).flatMap(({ entry }) =>
