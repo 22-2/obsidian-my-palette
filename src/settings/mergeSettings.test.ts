@@ -453,3 +453,20 @@ describe("監査モードのエイリアス", () => {
 		expect(mergeSettings({ audit: { kind: "broken-links" } }).audit.kind).toBe("broken-links");
 	});
 });
+
+describe("ブックマーク設定", () => {
+	it("既定ではフラットビューです", () => {
+		expect(mergeSettings({}).bookmark).toEqual({ view: "flat" });
+		expect(DEFAULT_SETTINGS.bookmark.view).toBe("flat");
+	});
+
+	it("保存された表示形式を保持します", () => {
+		expect(mergeSettings({ bookmark: { view: "tree" } }).bookmark.view).toBe("tree");
+	});
+
+	it("未知の表示形式や壊れた値は既定に戻します", () => {
+		expect(mergeSettings({ bookmark: { view: "grid" } }).bookmark.view).toBe("flat");
+		expect(mergeSettings({ bookmark: "tree" }).bookmark.view).toBe("flat");
+		expect(mergeSettings({ bookmark: null }).bookmark.view).toBe("flat");
+	});
+});

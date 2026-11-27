@@ -1,4 +1,5 @@
 import type { PaletteModeId, AuditKind } from "src/core/results";
+import type { BookmarkView } from "src/core/bookmarkView";
 import { DEFAULT_HOTKEYS, type PaletteHotkeys } from "src/core/hotkeys";
 
 export interface SearchHistorySettings {
@@ -301,6 +302,7 @@ export interface MyPaletteSettings {
 		vaultExtensions: string[];
 	};
 	audit: AuditSettings;
+	bookmark: BookmarkSettings;
 }
 
 export type EverythingBackend = "es" | "http";
@@ -308,6 +310,11 @@ export type EverythingBackend = "es" | "http";
 export interface AuditSettings {
 	/** Vault 監査が一覧にする種類。オプションのメニューで選び、すべての画面で共有する。 */
 	kind: AuditKind;
+}
+
+export interface BookmarkSettings {
+	/** ブックマークのモードの表示形式。オプションのメニューで選び、すべての画面で共有する。 */
+	view: BookmarkView;
 }
 
 export const DEFAULT_SETTINGS: MyPaletteSettings = {
@@ -374,4 +381,5 @@ export const DEFAULT_SETTINGS: MyPaletteSettings = {
 		vaultExtensions: ["md", "canvas", "base"],
 	},
 	audit: { kind: "orphaned-files" },
+	bookmark: { view: "flat" },
 };

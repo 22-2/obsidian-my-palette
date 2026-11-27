@@ -1,7 +1,9 @@
 import { isAuditKind } from "src/core/results";
 import type { PaletteModeId } from "src/core/results";
+import { isBookmarkView } from "src/core/bookmarkView";
 import type {
 	AuditSettings,
+	BookmarkSettings,
 	IntegrationSettings,
 	ModeSettingsMap,
 	MyPaletteSettings,
@@ -182,7 +184,16 @@ export function mergeSettings(data: unknown): MyPaletteSettings {
 			vaultExtensions: extensions(rawEverything.vaultExtensions),
 		},
 		audit: normalizeAudit(source),
+		bookmark: normalizeBookmark(source),
 	};
+}
+
+function normalizeBookmark(source: Record<string, unknown>): BookmarkSettings {
+	const raw =
+		source.bookmark && typeof source.bookmark === "object"
+			? (source.bookmark as Record<string, unknown>)
+			: {};
+	return { view: isBookmarkView(raw.view) ? raw.view : DEFAULT_SETTINGS.bookmark.view };
 }
 
 function normalizeAudit(source: Record<string, unknown>): AuditSettings {
