@@ -5,6 +5,8 @@ import { homeItemId } from "src/features/palette/homeItems";
 import type MyPalettePlugin from "src/main";
 import {
 	choosingOpensMenu,
+	isBookmarkGroupResult,
+	type BookmarkGroupResult,
 	type PaletteMode,
 	type PaletteResult,
 	usesSourceNote,
@@ -52,7 +54,13 @@ import {
 import { ignoredToggleOptions, syncIgnoredToggle } from "src/features/palette/ignoredToggle";
 import type { PanelSwitch } from "src/ui/panelSwitch";
 import { createAuditKindChoice, syncAuditKindChoice } from "src/features/palette/auditKindChoice";
-import type { PanelChoice } from "src/ui/panelChoice";
+import {
+	createBookmarkViewChoice,
+	syncBookmarkViewChoice,
+} from "src/features/palette/bookmarkViewChoice";
+import { bookmarkGroupPage } from "src/features/palette/bookmarkGroupPage";
+import type { BookmarkView } from "src/core/bookmarkView";
+import type { MenuChoice, PanelChoice } from "src/ui/panelChoice";
 import { PaletteTableControls } from "src/features/palette/table/PaletteTableControls";
 import {
 	normalizePaletteTableState,
@@ -113,6 +121,7 @@ export class PaletteView extends ItemView {
 	private tableControls?: PaletteTableControls;
 	private ignoredToggle?: PanelSwitch;
 	private auditKindChoice?: PanelChoice<AuditKind>;
+	private bookmarkViewChoice?: PanelChoice<BookmarkView>;
 	private activeMenu?: PaletteMenu;
 	private readonly leafTracker: PaletteLeafTracker;
 	private readonly fileListRefresh = new FileListRefresh(
@@ -280,6 +289,7 @@ export class PaletteView extends ItemView {
 		this.tableControls = undefined;
 		this.ignoredToggle = undefined;
 		this.auditKindChoice = undefined;
+		this.bookmarkViewChoice = undefined;
 		this.session?.dispose();
 		this.session = undefined;
 		if (this.panel) this.removeChild(this.panel);
@@ -441,6 +451,13 @@ export class PaletteView extends ItemView {
 			this.renderState(this.session.current);
 			void this.session.search(this.session.input);
 		});
+		this.bookmarkViewChoice = createBookmarkViewChoice(this.plugin, () => {
+			if (!this.session) return;
+			// Why: フラットビューにはグループの階層がないので、切り替えたら最上位の一覧へ戻す。
+			this.session.leavePages();
+			this.renderState(this.session.current);
+			void this.session.search(this.session.input);
+		});
 		this.registerTargetLeafTracking();
 		this.fileListRefresh.register();
 		this.renderState(this.session.current);
@@ -477,6 +494,11 @@ export class PaletteView extends ItemView {
 		this.updateSortStatus();
 		syncIgnoredToggle(this.ignoredToggle, state.mode);
 		syncAuditKindChoice(this.auditKindChoice, state.mode, this.plugin.settings.audit.kind);
+		syncBookmarkViewChoice(
+			this.bookmarkViewChoice,
+			state.mode,
+			this.plugin.settings.bookmark.view,
+		);
 		this.renderFooter(state.mode, this.actionMessage ?? palettePageFooter(state.route));
 		const results = {
 			items: state.results,
@@ -661,10 +683,17 @@ export class PaletteView extends ItemView {
 			openSettings: () => this.plugin.openSettings(),
 			focusInput: () => this.panel?.focusSearchInput(),
 			getSwitches: () => this.panel?.switchList ?? [],
-			getChoices: () => (this.auditKindChoice ? [this.auditKindChoice] : []),
+			getChoices: () => this.choices(),
 			showHighlightOption: false,
 			showFileSearchOptions: true,
 		});
+	}
+
+	private choices(): MenuChoice[] {
+		const choices: MenuChoice[] = [];
+		if (this.auditKindChoice) choices.push(this.auditKindChoice);
+		if (this.bookmarkViewChoice) choices.push(this.bookmarkViewChoice);
+		return choices;
 	}
 
 	private setIgnoredScope(value: boolean): void {
@@ -692,6 +721,11 @@ export class PaletteView extends ItemView {
 	 * モーダル版と同じ判定と操作で、タブのモードも同じように切り替えて見せる。
 	 */
 	private async preview(result: PaletteResult): Promise<void> {
+		// Why: グループにはプレビューする中身がないので、右矢印で中へ入る。
+		if (isBookmarkGroupResult(result)) {
+			this.enterBookmarkGroup(result);
+			return;
+		}
 		if (!canPreviewResult(result)) return;
 		this.session?.commitCurrentSearch();
 		await this.execute(result, "primary", undefined, true, false);
@@ -719,6 +753,10 @@ export class PaletteView extends ItemView {
 			);
 			this.updateInput("", "end", { syncPanel: true });
 			this.panel.focusSearchInput();
+			return;
+		}
+		if (isBookmarkGroupResult(result) && action === "primary") {
+			this.enterBookmarkGroup(result);
 			return;
 		}
 		// Why: 明示的なメインウィンドウへの移動は、いま有効なポップアウトや、
@@ -837,6 +875,20 @@ export class PaletteView extends ItemView {
 		// 一覧は今すぐ空にする。遅いプロバイダーだと、Home の行が見えてしまうため。
 		this.panel.setResults({ items: [], total: 0, loading: true });
 		this.updateInput("", "end");
+		this.panel.focusSearchInput();
+	}
+
+	/** ツリービューのグループの中へ、同じパレットのまま入る。 */
+	private enterBookmarkGroup(result: BookmarkGroupResult): void {
+		if (!this.session || !this.panel) return;
+		const page = bookmarkGroupPage(this.app, result);
+		if (!page) {
+			this.actionMessage = t("bookmark.groupGone");
+			this.renderState(this.session.current);
+			return;
+		}
+		this.session.enterPage(page, { ...this.panel.currentView, id: result.id });
+		this.updateInput("", "end", { syncPanel: true });
 		this.panel.focusSearchInput();
 	}
 

@@ -90,6 +90,7 @@ export const ICONS = {
 	backlinks: "links-coming-in",
 	heading: "heading",
 	bookmark: "bookmark",
+	listTree: "list-tree",
 	smartConnections: "sparkles",
 	tab: "panel-top",
 	plugin: "puzzle",

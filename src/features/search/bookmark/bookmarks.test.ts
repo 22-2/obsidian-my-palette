@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	addFileBookmarks,
 	bookmarkLabel,
+	countNestedBookmarks,
 	createBookmarkGroup,
 	findContainingList,
 	listBookmarkGroups,
@@ -92,6 +93,21 @@ describe("ブックマークの移動", () => {
 		expect(moveBookmarks(t.instance, [t.work], t.inner)).toBe(0);
 		expect(moveBookmarks(t.instance, [t.work], t.work)).toBe(0);
 		expect(t.instance.onItemsChanged).not.toHaveBeenCalled();
+	});
+});
+
+describe("グループの削除で一緒に消える項目の数", () => {
+	it("グループの中の項目を、入れ子のグループとその中身も含めて数える", () => {
+		const t = tree();
+		// Work の中: Inner、Inner の中の b、search の3件。
+		expect(countNestedBookmarks([t.work])).toBe(3);
+		expect(countNestedBookmarks([t.inner])).toBe(1);
+	});
+
+	it("グループでない項目と空のグループは0件", () => {
+		const t = tree();
+		const empty: BookmarkEntry = { type: "group", title: "Empty" };
+		expect(countNestedBookmarks([t.a, t.search, empty])).toBe(0);
 	});
 });
 

@@ -24,6 +24,7 @@ import {
 import type { GitCommitResult, ModeEntryResult } from "src/core/results";
 import { t } from "src/i18n";
 import { ICONS } from "src/core/icons";
+import { BOOKMARK_PATH_SEPARATOR } from "src/features/search/bookmark/bookmarks";
 import { sortHomeItems } from "src/features/palette/homeItems";
 import {
 	isPaletteSortableMode,
@@ -48,7 +49,13 @@ export type PaletteRoute =
 	| { kind: "other" }
 	| { kind: "mode"; modeId: PaletteModeId; page?: PalettePage };
 
-export type PalettePage = { kind: "git-commit"; commit: GitCommitResult };
+export type PalettePage =
+	| { kind: "git-commit"; commit: GitCommitResult }
+	/**
+	 * ブックマークのツリービューで入ったグループ。`path` は最上位からのインデックス、`titles` は表示用。
+	 * Why: 位置で辿れば同名のグループを区別できる。タイトルは入力欄の表示にだけ使う。
+	 */
+	| { kind: "bookmark-group"; path: readonly number[]; titles: readonly string[] };
 
 export interface PaletteNavigationFrame {
 	route: PaletteRoute;
@@ -179,6 +186,14 @@ export class PaletteSearchSession {
 		this.navigation.length = 0;
 		this.route = { kind: "home" };
 		this.state = { ...this.state, input: "", route: this.route };
+	}
+
+	/** 階層をすべて抜けて、モードの最上位の一覧へ戻る。入力は残す。表示形式を切り替えたときに使う。 */
+	leavePages(): void {
+		if (this.route.kind !== "mode" || !this.route.page) return;
+		this.navigation.length = 0;
+		this.route = { kind: "mode", modeId: this.route.modeId };
+		this.state = { ...this.state, route: this.route };
 	}
 
 	/** 現在位置を保存し、同じモード内の次の一覧へ進む。 */
@@ -320,6 +335,11 @@ export class PaletteSearchSession {
 								this.route.kind === "mode" && this.route.page?.kind === "git-commit"
 									? this.route.page.commit
 									: undefined,
+							bookmarkGroup:
+								this.route.kind === "mode" &&
+								this.route.page?.kind === "bookmark-group"
+									? this.route.page.path
+									: undefined,
 						});
 			if (this.disposed || generation !== this.generation) return [];
 			this.unsortedResults = [...this.modeEntries(input), ...providerResults];
@@ -378,7 +398,7 @@ export class PaletteSearchSession {
 		return {
 			query: parsed.query,
 			category:
-				this.route.kind === "mode" && this.route.page
+				this.route.kind === "mode" && this.route.page?.kind === "git-commit"
 					? "git-changes"
 					: getSearchHistoryCategory(parsed),
 			includeIgnored: this.includesIgnored(parsed),
@@ -504,6 +524,19 @@ export function paletteRouteChrome(
 					icon: definition.icon,
 					label: `${alias ?? ""} › ${commit.hash.slice(0, 8)}`,
 					title: commit.primary,
+				},
+			};
+		}
+		if (state.route.page?.kind === "bookmark-group") {
+			const { titles } = state.route.page;
+			return {
+				placeholder: t("bookmark.group.placeholder", {
+					path: titles.join(BOOKMARK_PATH_SEPARATOR),
+				}),
+				chip: {
+					icon: definition.icon,
+					label: `${alias ?? ""}${BOOKMARK_PATH_SEPARATOR}${titles.at(-1) ?? ""}`,
+					title: [definition.title, ...titles].join(BOOKMARK_PATH_SEPARATOR),
 				},
 			};
 		}

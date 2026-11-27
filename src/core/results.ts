@@ -147,6 +147,16 @@ export interface BookmarkResult extends BaseResult {
 	groupPath?: readonly number[];
 }
 
+/** ツリービューのグループの行。選ぶと、同じパレットのまま、そのグループの中へ入る。 */
+export type BookmarkGroupResult = BookmarkResult & {
+	kind: "group";
+	groupPath: readonly number[];
+};
+
+export function isBookmarkGroupResult(result: PaletteResult): result is BookmarkGroupResult {
+	return result.mode === "bookmark" && result.kind === "group" && result.groupPath !== undefined;
+}
+
 export interface SmartConnectionResult extends BaseResult {
 	mode: "smart";
 	file: TFile;

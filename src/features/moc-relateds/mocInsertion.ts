@@ -87,7 +87,8 @@ export function addMocInsertionMenuItems(
 			return false;
 		if (result.mode === "everything" && (result.kind === "folder" || !result.vaultPath))
 			return false;
-		return !(result.mode === "bookmark" && result.kind === "search");
+		// Why: 検索とグループのブックマークは、リンクできるノートを指していない。
+		return !(result.mode === "bookmark" && result.kind !== "file");
 	});
 	if (!insertableResults.length) return;
 	menu.addItem((item) =>

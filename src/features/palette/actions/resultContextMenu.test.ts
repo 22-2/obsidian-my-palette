@@ -353,6 +353,33 @@ it("選択範囲全体にブックマーク アクションを追加し、変更
 	);
 });
 
+it("ブックマークのグループの行は、中へ入る操作とブックマークの操作だけを出す", async () => {
+	const { addBookmarkMenuItems } = await import("src/features/palette/actions/bookmarkMenu");
+	const f = fixture(false);
+	const onResultsChanged = vi.fn();
+	const group: PaletteResult = {
+		id: "bookmark:group:1",
+		mode: "bookmark",
+		primary: "Work",
+		secondary: "3 件",
+		icon: "folder",
+		kind: "group",
+		groupPath: [1],
+	};
+	populatePaletteResultMenu({
+		...f.options,
+		result: group,
+		selectedItems: [group],
+		onResultsChanged,
+	});
+	expect([...f.actions.keys()]).toEqual(["開く"]);
+	f.actions.get("開く")!();
+	expect(f.options.activate).toHaveBeenCalledExactlyOnceWith("primary", group);
+	expect(addBookmarkMenuItems).toHaveBeenLastCalledWith(
+		expect.objectContaining({ results: [group], onBookmarksChanged: onResultsChanged }),
+	);
+});
+
 // 以下は、ヘルパーを名前だけの項目に差し替えるので、ファイルの末尾に置く。
 const EDITING_GROUP = [
 	"移動…",

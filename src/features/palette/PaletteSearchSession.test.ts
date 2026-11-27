@@ -158,6 +158,56 @@ describe("PaletteSearchSession 検索ライフサイクル", () => {
 		expect(session.returnFromPage()).toBeUndefined();
 		session.dispose();
 	});
+	it("ブックマークのグループへ入り、位置のパスをプロバイダーに渡して戻る", async () => {
+		const { plugin, recordSearch } = await host();
+		const search = vi.fn().mockResolvedValue([]);
+		plugin.providers.bookmark = { search };
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		await session.search("memo");
+		session.enterPage(
+			{ kind: "bookmark-group", path: [1, 0], titles: ["Work", "Inner"] },
+			{ activeIndex: 2, scrollTop: 40, id: "bookmark:group:1.0" },
+		);
+		await session.search("bee");
+		expect(search).toHaveBeenLastCalledWith(
+			expect.objectContaining({ bookmarkGroup: [1, 0], gitCommit: undefined, query: "bee" }),
+		);
+		expect(session.getSearchHistoryContext().category).toBe("bookmark");
+		session.commitCurrentSearch();
+		expect(recordSearch).not.toHaveBeenCalled();
+		expect(session.returnFromPage()?.input).toBe("memo");
+		await session.search();
+		expect(search).toHaveBeenLastCalledWith(
+			expect.objectContaining({ bookmarkGroup: undefined, query: "memo" }),
+		);
+		session.dispose();
+	});
+
+	it("leavePages は階層をすべて抜け、入力を残したまま最上位の一覧へ戻す", async () => {
+		const { plugin } = await host();
+		const search = vi.fn().mockResolvedValue([]);
+		plugin.providers.bookmark = { search };
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		const view = { activeIndex: 0, scrollTop: 0 };
+		session.enterPage({ kind: "bookmark-group", path: [1], titles: ["Work"] }, view);
+		session.enterPage(
+			{ kind: "bookmark-group", path: [1, 0], titles: ["Work", "Inner"] },
+			view,
+		);
+		await session.search("bee");
+		session.leavePages();
+		expect(session.current.route).toEqual({ kind: "mode", modeId: "bookmarks" });
+		expect(session.navigationFrames).toHaveLength(0);
+		expect(session.returnFromPage()).toBeUndefined();
+		await session.search();
+		expect(search).toHaveBeenLastCalledWith(
+			expect.objectContaining({ bookmarkGroup: undefined, query: "bee" }),
+		);
+		session.dispose();
+	});
+
 	it("エイリアスからモードに入り、接頭辞付きの入力を記憶し、履歴を一度コミットします", async () => {
 		const { plugin, recordSearch } = await host();
 		plugin.providers.command = { search: vi.fn().mockResolvedValue([]) };
@@ -312,6 +362,26 @@ describe("パレットルートのプレゼンテーション", () => {
 		expect(palettePlaceholder("snippet")).toBe("CSS スニペットを検索");
 		expect(palettePlaceholder("property")).toBe("アクティブなノートのプロパティを検索");
 		expect(palettePlaceholder("file")).toBe("ファイルを検索");
+	});
+
+	it("ブックマークのグループに入ると、グループ名を案内とチップに出す", () => {
+		expect(
+			paletteRouteChrome(
+				{
+					route: {
+						kind: "mode",
+						modeId: "bookmarks",
+						page: { kind: "bookmark-group", path: [1, 0], titles: ["Work", "Inner"] },
+					},
+					mode: "bookmark",
+				},
+				"bk",
+				false,
+			),
+		).toEqual({
+			placeholder: "「Work › Inner」の中を検索",
+			chip: { icon: "bookmark", label: "bk › Inner", title: "ブックマーク › Work › Inner" },
+		});
 	});
 
 	it("混合ホームリストにはセクション見出しを表示しない", () => {

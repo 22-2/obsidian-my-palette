@@ -28,18 +28,29 @@ function isCommit(value: unknown): value is GitCommitResult {
 	);
 }
 
+function isGroupPage(value: Record<string, unknown>): boolean {
+	const { path, titles } = value;
+	return (
+		value.kind === "bookmark-group" &&
+		Array.isArray(path) &&
+		path.length > 0 &&
+		path.every((index: unknown) => Number.isInteger(index) && (index as number) >= 0) &&
+		Array.isArray(titles) &&
+		titles.length === path.length &&
+		titles.every((title: unknown) => typeof title === "string")
+	);
+}
+
 function isRoute(value: unknown): value is PaletteRoute {
 	if (!isRecord(value)) return false;
 	if (value.kind === "home" || value.kind === "other") return true;
 	if (value.kind !== "mode" || !PALETTE_MODES.some((mode) => mode.id === value.modeId))
 		return false;
 	if (value.page === undefined) return true;
-	return (
-		value.modeId === "git" &&
-		isRecord(value.page) &&
-		value.page.kind === "git-commit" &&
-		isCommit(value.page.commit)
-	);
+	if (!isRecord(value.page)) return false;
+	if (value.modeId === "git")
+		return value.page.kind === "git-commit" && isCommit(value.page.commit);
+	return value.modeId === "bookmarks" && isGroupPage(value.page);
 }
 
 function isFrame(value: unknown): value is PaletteNavigationFrame {

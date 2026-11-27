@@ -39,4 +39,52 @@ describe("normalizeSavedNavigation", () => {
 			]),
 		).toBeUndefined();
 	});
+
+	describe("ブックマークのグループ", () => {
+		const groupRoute = {
+			kind: "mode",
+			modeId: "bookmarks",
+			page: { kind: "bookmark-group", path: [1, 0], titles: ["Work", "Inner"] },
+		};
+		const groupFrames = [
+			{
+				route: {
+					kind: "mode",
+					modeId: "bookmarks",
+					page: { kind: "bookmark-group", path: [1], titles: ["Work"] },
+				},
+				input: "",
+				view: { activeIndex: 0, scrollTop: 0 },
+			},
+		];
+
+		it("入ったグループと戻り先を復元する", () => {
+			expect(normalizeSavedNavigation(groupRoute, groupFrames)).toEqual({
+				route: groupRoute,
+				navigation: groupFrames,
+			});
+		});
+
+		it("不正なパスやタイトルは復元しない", () => {
+			const withPage = (page: Record<string, unknown>) => ({
+				...groupRoute,
+				page: { ...groupRoute.page, ...page },
+			});
+			for (const page of [
+				{ path: [], titles: [] },
+				{ path: [-1, 0] },
+				{ path: [1.5, 0] },
+				{ path: ["1", 0] },
+				{ titles: ["Work"] },
+				{ titles: ["Work", 3] },
+			])
+				expect(normalizeSavedNavigation(withPage(page), groupFrames)).toBeUndefined();
+		});
+
+		it("ブックマーク以外のモードのページとしては復元しない", () => {
+			expect(
+				normalizeSavedNavigation({ ...groupRoute, modeId: "tags" }, groupFrames),
+			).toBeUndefined();
+		});
+	});
 });

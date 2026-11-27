@@ -126,6 +126,19 @@ export function moveBookmarks(
 	return moved;
 }
 
+/**
+ * グループを削除すると、一緒に消える中の項目の数(入れ子のグループも数える)。
+ * グループでない項目は何も巻き込まないので数えない。
+ */
+export function countNestedBookmarks(entries: readonly BookmarkEntry[]): number {
+	const countAll = (items: readonly BookmarkEntry[]): number =>
+		items.reduce((sum, item) => sum + 1 + countAll(item.items ?? []), 0);
+	return entries.reduce(
+		(sum, entry) => sum + (entry.type === "group" ? countAll(entry.items ?? []) : 0),
+		0,
+	);
+}
+
 /** 項目を木から削除する。指しているファイルや検索はそのまま残る。 */
 export function removeBookmarks(
 	instance: BookmarksInstance,

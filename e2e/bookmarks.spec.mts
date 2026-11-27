@@ -1,13 +1,18 @@
 import { expect, test } from "./fixtures.mts";
 import type { ObsidianAPI } from "./fixtures.mts";
 import {
+	chooseOption,
+	closePalette,
+	confirmPalette,
 	MODAL_INPUT,
 	MODAL_ROW,
 	menuItems,
 	openHomeWith,
 	openPaletteWith,
+	PLUGIN_ID,
 	pluginVaultOptions,
 	rowLabels,
+	runPaletteCommand,
 } from "./support.mts";
 
 test.use({ vaultOptions: pluginVaultOptions() });
@@ -103,4 +108,116 @@ test("Bookmarks mode renames, moves and removes a bookmark", async ({ obsidian }
 		.poll(() => bookmarkTree(obsidian))
 		.toEqual([{ type: "group", title: "Reading", items: [] }]);
 	await expect.poll(() => rowLabels(page)).toEqual([]);
+});
+
+/** The Bookmarks view as the plugin saved it to data.json. */
+function savedBookmarkView(obsidian: ObsidianAPI): Promise<string | undefined> {
+	return obsidian.evaluateApp(async (pluginId) => {
+		const raw = await app.vault.adapter.read(`.obsidian/plugins/${pluginId}/data.json`);
+		return (JSON.parse(raw) as { bookmark?: { view?: string } }).bookmark?.view;
+	}, PLUGIN_ID);
+}
+
+/** Alpha at the top, Beta in Reading, Gamma in Reading › Deep. */
+async function seedBookmarkTree(obsidian: ObsidianAPI): Promise<void> {
+	await obsidian.createNote("Alpha.md", "alpha");
+	await obsidian.createNote("Beta.md", "beta");
+	await obsidian.createNote("Gamma.md", "gamma");
+	await obsidian.evaluateApp(() => {
+		const instance = (
+			app as unknown as {
+				internalPlugins: {
+					getEnabledPluginById(id: string): {
+						addItem(item: unknown, parent?: unknown): void;
+					};
+				};
+			}
+		).internalPlugins.getEnabledPluginById("bookmarks");
+		const reading = { type: "group", title: "Reading", items: [], ctime: 1 };
+		const deep = { type: "group", title: "Deep", items: [], ctime: 1 };
+		instance.addItem({ type: "file", path: "Alpha.md", ctime: 1 });
+		instance.addItem(reading);
+		instance.addItem({ type: "file", path: "Beta.md", ctime: 1 }, reading);
+		instance.addItem(deep, reading);
+		instance.addItem({ type: "file", path: "Gamma.md", ctime: 1 }, deep);
+	});
+}
+
+test("the options menu switches Bookmarks to a tree that is entered group by group", async ({
+	obsidian,
+}) => {
+	await seedBookmarkTree(obsidian);
+	const page = await openHomeWith(obsidian, "bk ");
+	await expect
+		.poll(() => rowLabels(page))
+		.toEqual(["Alpha.md", "Reading › Beta.md", "Reading › Deep › Gamma.md"]);
+
+	await chooseOption(page, "ツリー");
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md", "Reading"]);
+
+	// Enter goes into the group, and Escape comes back with the same list.
+	await page.locator(MODAL_INPUT).press("ArrowDown");
+	await page.locator(MODAL_INPUT).press("Enter");
+	await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep"]);
+	await expect(page.locator(MODAL_INPUT)).toHaveAttribute("placeholder", "「Reading」の中を検索");
+
+	await page.locator(MODAL_INPUT).press("ArrowDown");
+	await page.locator(MODAL_INPUT).press("Enter");
+	await expect.poll(() => rowLabels(page)).toEqual(["Gamma.md"]);
+	await expect(page.locator(MODAL_INPUT)).toHaveAttribute(
+		"placeholder",
+		"「Reading › Deep」の中を検索",
+	);
+
+	await page.locator(MODAL_INPUT).press("Escape");
+	await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep"]);
+	await page.locator(MODAL_INPUT).press("Escape");
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md", "Reading"]);
+
+	// A query searches everything under the group that was entered.
+	await page.locator(MODAL_INPUT).fill("gamma");
+	await expect.poll(() => rowLabels(page)).toEqual(["Reading › Deep › Gamma.md"]);
+});
+
+test("the Bookmarks view is remembered and switching back leaves the groups", async ({
+	obsidian,
+}) => {
+	await seedBookmarkTree(obsidian);
+	const page = await openHomeWith(obsidian, "bk ");
+	await chooseOption(page, "ツリー");
+	await page.locator(MODAL_INPUT).press("ArrowDown");
+	await page.locator(MODAL_INPUT).press("Enter");
+	await expect.poll(() => rowLabels(page)).toEqual(["Beta.md", "Deep"]);
+
+	// Flat has no groups to stand in, so switching returns to the whole list.
+	await chooseOption(page, "フラット");
+	await expect
+		.poll(() => rowLabels(page))
+		.toEqual(["Alpha.md", "Reading › Beta.md", "Reading › Deep › Gamma.md"]);
+
+	await chooseOption(page, "ツリー");
+
+	// The choice is written to data.json, and a palette opened afterwards starts in the tree.
+	await expect.poll(() => savedBookmarkView(obsidian)).toBe("tree");
+	await closePalette(page);
+	await runPaletteCommand(obsidian, "open-home");
+	await page.locator(MODAL_INPUT).waitFor();
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md", "Reading"]);
+});
+
+test("removing a group in the tree asks first and takes its bookmarks with it", async ({
+	obsidian,
+}) => {
+	await seedBookmarkTree(obsidian);
+	const page = await openHomeWith(obsidian, "bk ");
+	await chooseOption(page, "ツリー");
+	await expect.poll(() => rowLabels(page)).toEqual(["Alpha.md", "Reading"]);
+
+	await page.locator(MODAL_ROW).filter({ hasText: "Reading" }).click({ button: "right" });
+	await menuItems(page).filter({ hasText: "ブックマークから削除" }).click();
+	await expect(confirmPalette(page)).toBeVisible();
+	expect(await bookmarkTree(obsidian)).toHaveLength(2);
+
+	await page.keyboard.press("Control+Enter");
+	await expect.poll(() => bookmarkTree(obsidian)).toEqual([{ type: "file", path: "Alpha.md" }]);
 });

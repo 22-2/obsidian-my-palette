@@ -9,7 +9,9 @@ import {
 	type PaletteMode,
 	type PaletteResult,
 	usesSourceNote,
+	isBookmarkGroupResult,
 	type AuditKind,
+	type BookmarkGroupResult,
 } from "src/core/results";
 import {
 	SelectionModal,
@@ -42,7 +44,13 @@ import {
 } from "src/core/paletteSorting";
 import { ignoredToggleOptions, syncIgnoredToggle } from "src/features/palette/ignoredToggle";
 import { createAuditKindChoice, syncAuditKindChoice } from "src/features/palette/auditKindChoice";
-import type { PanelChoice } from "src/ui/panelChoice";
+import {
+	createBookmarkViewChoice,
+	syncBookmarkViewChoice,
+} from "src/features/palette/bookmarkViewChoice";
+import { bookmarkGroupPage } from "src/features/palette/bookmarkGroupPage";
+import type { BookmarkView } from "src/core/bookmarkView";
+import type { MenuChoice, PanelChoice } from "src/ui/panelChoice";
 import type { PanelSwitch } from "src/ui/panelSwitch";
 import { t } from "src/i18n";
 
@@ -79,6 +87,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 	private historyControls?: PaletteHistoryControls;
 	private ignoredToggle?: PanelSwitch;
 	private auditKindChoice?: PanelChoice<AuditKind>;
+	private bookmarkViewChoice?: PanelChoice<BookmarkView>;
 	private mode: PaletteMode = "file";
 	private everythingScope: EverythingScope = "vault";
 	private state?: PaletteSearchState;
@@ -175,12 +184,17 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			focusInput: () => this.focusSearchInput(),
 			moveToSidebar: () => this.moveToSidebar(),
 			getSwitches: () => this.switches,
-			getChoices: () => (this.auditKindChoice ? [this.auditKindChoice] : []),
+			getChoices: () => this.choices(),
 			showHighlightOption: false,
 			showFileSearchOptions: true,
 		});
 		this.auditKindChoice = createAuditKindChoice(this.plugin, () => {
 			this.updateMode();
+			this.refreshSuggestions();
+		});
+		this.bookmarkViewChoice = createBookmarkViewChoice(this.plugin, () => {
+			// Why: フラットビューにはグループの階層がないので、切り替えたら最上位の一覧へ戻す。
+			this.session.leavePages();
 			this.refreshSuggestions();
 		});
 		this.ignoredToggle = this.addSwitch(
@@ -216,6 +230,14 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.historyControls = undefined;
 		this.ignoredToggle = undefined;
 		this.auditKindChoice = undefined;
+		this.bookmarkViewChoice = undefined;
+	}
+
+	private choices(): MenuChoice[] {
+		const choices: MenuChoice[] = [];
+		if (this.auditKindChoice) choices.push(this.auditKindChoice);
+		if (this.bookmarkViewChoice) choices.push(this.bookmarkViewChoice);
+		return choices;
 	}
 
 	protected override highlightOptions(): SelectionHighlightOptions {
@@ -316,6 +338,11 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.modalEl.setAttribute("data-everything-scope", this.everythingScope);
 		syncIgnoredToggle(this.ignoredToggle, this.mode);
 		syncAuditKindChoice(this.auditKindChoice, this.mode, this.plugin.settings.audit.kind);
+		syncBookmarkViewChoice(
+			this.bookmarkViewChoice,
+			this.mode,
+			this.plugin.settings.bookmark.view,
+		);
 		this.updateFooterText(
 			palettePageFooter(state.route) ??
 				sourceFooterText(this.app, this.mode, this.sourceFile, this.sourceFiles),
@@ -439,6 +466,10 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			this.focusSearchInput();
 			return;
 		}
+		if (isBookmarkGroupResult(result) && action === "primary") {
+			this.enterBookmarkGroup(result);
+			return;
+		}
 		await executePaletteResult(this.plugin, result, action, {
 			closeWhenDone: closePalette,
 			searchQuery:
@@ -450,6 +481,19 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 				this.emptyStateText = message;
 			},
 		});
+	}
+
+	/** ツリービューのグループの中へ、同じパレットのまま入る。 */
+	private enterBookmarkGroup(result: BookmarkGroupResult): void {
+		const page = bookmarkGroupPage(this.app, result);
+		if (!page) {
+			this.emptyStateText = t("bookmark.groupGone");
+			return;
+		}
+		this.session.enterPage(page, { ...this.currentResultView(), id: result.id });
+		this.panelInput("");
+		this.refreshSuggestions();
+		this.focusSearchInput();
 	}
 
 	private applySearchHistory(result: Extract<PaletteResult, { mode: "search-history" }>): void {
@@ -493,6 +537,11 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 	}
 
 	protected override async onSuggestionPreview(result: PaletteResult): Promise<void> {
+		// Why: グループにはプレビューする中身がないので、右矢印で中へ入る。
+		if (isBookmarkGroupResult(result)) {
+			this.enterBookmarkGroup(result);
+			return;
+		}
 		if (!canPreviewResult(result)) return;
 		this.session.commitCurrentSearch();
 		await this.activatePaletteResult("primary", result, false);

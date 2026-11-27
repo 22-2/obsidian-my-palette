@@ -66,6 +66,13 @@ export async function flipOption(page: Page, label: string): Promise<void> {
 	);
 }
 
+/** Picks one of the options menu's choices. Choosing closes the menu, because the list changes. */
+export async function chooseOption(page: Page, label: string): Promise<void> {
+	await page.locator(OPTIONS_BUTTON).click();
+	await page.locator(MENU_ITEM).filter({ hasText: label }).first().click();
+	await page.locator(".menu").waitFor({ state: "detached" });
+}
+
 /** The option's state in the options menu: "hidden" when the screen does not offer it. */
 export async function optionState(page: Page, label: string): Promise<"on" | "off" | "hidden"> {
 	return inOptionsMenu(page, async () => {

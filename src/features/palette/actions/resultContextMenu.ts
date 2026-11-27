@@ -18,7 +18,7 @@ import { addMergeMenuItem } from "src/features/palette/actions/mergeMenu";
 import { isTabResult, populateTabMenu } from "src/features/palette/actions/tabMenu";
 import type { ActionKind } from "src/features/palette/resultActions";
 import { getCopyablePaths, isCopyablePaletteResult } from "src/features/palette/resultPresentation";
-import type { PaletteResult } from "src/core/results";
+import { isBookmarkGroupResult, type PaletteResult } from "src/core/results";
 import {
 	getResultAbsolutePath,
 	isDesktopApp,
@@ -141,6 +141,19 @@ export function populatePaletteResultMenu({
 	// タブの結果は独自のメニューを持つ。1回の検索は1つのモードの結果しか作らないので、
 	// 種類の混ざった選択は起こらない。
 	const targets = selectedItems.length > 1 ? selectedItems : [result];
+	if (isBookmarkGroupResult(result)) {
+		// Why: グループにはファイルの操作が無い。中へ入る操作と、ブックマークの名前変更・移動・削除だけを出す。
+		addMenuAction(menu, MENU_ACTIONS.open, () => void activate("primary", result));
+		menu.addSeparator();
+		addBookmarkMenuItems({
+			menu,
+			plugin,
+			results: targets,
+			onBookmarksChanged: onResultsChanged,
+			onNoteActionDone,
+		});
+		return;
+	}
 	if (targets.every(isTabResult)) {
 		populateTabMenu({
 			app,

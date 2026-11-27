@@ -7,13 +7,22 @@ import type { PaletteResult } from "src/core/results";
 import type { BookmarkEntry } from "src/core/bookmarkEntry";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 
-const modals = vi.hoisted(() => ({ group: [] as unknown[], title: [] as unknown[] }));
+const modals = vi.hoisted(() => ({
+	group: [] as unknown[],
+	title: [] as unknown[],
+	confirm: [] as { onConfirm: () => void }[],
+}));
 
 vi.mock("obsidian", () => ({
 	Notice: class {},
 	TFile: class {
 		constructor(public path: string) {}
 	},
+}));
+vi.mock("src/ui/confirmPalette", () => ({
+	openConfirmPalette: vi.fn((_app: unknown, options: { onConfirm: () => void }) => {
+		modals.confirm.push(options);
+	}),
 }));
 vi.mock("src/features/search/bookmark/BookmarkGroupModal", () => ({
 	BookmarkGroupModal: vi.fn(function (
@@ -49,6 +58,7 @@ function file(path: string): TFile {
 function setup(enabled = true) {
 	modals.group.length = 0;
 	modals.title.length = 0;
+	modals.confirm.length = 0;
 	const a: BookmarkEntry = { type: "file", path: "a.md" };
 	const group: BookmarkEntry = { type: "group", title: "G", items: [] };
 	const instance = {
@@ -120,6 +130,37 @@ it("1 つのブックマークの名前変更、移動、削除を提供しま�
 	s.actions.get("ブックマークから削除")!();
 	expect(s.group.items).toEqual([]);
 	expect(changed).toHaveBeenCalledTimes(3);
+});
+
+it("中身のあるグループは、確認してから削除する", () => {
+	const s = setup();
+	s.group.items!.push({ type: "file", path: "x.md" }, { type: "group", title: "Sub", items: [] });
+	const changed = vi.fn();
+	addBookmarkMenuItems({
+		menu: s.menu,
+		plugin: s.plugin,
+		results: [{ ...base, mode: "bookmark", kind: "group", entry: s.group, groupPath: [1] }],
+		onBookmarksChanged: changed,
+	});
+	s.actions.get("ブックマークから削除")!();
+	expect(s.instance.items).toContain(s.group);
+	expect(modals.confirm).toHaveLength(1);
+	expect(changed).not.toHaveBeenCalled();
+	modals.confirm[0].onConfirm();
+	expect(s.instance.items).not.toContain(s.group);
+	expect(changed).toHaveBeenCalledOnce();
+});
+
+it("空のグループは、確認せずに削除する", () => {
+	const s = setup();
+	addBookmarkMenuItems({
+		menu: s.menu,
+		plugin: s.plugin,
+		results: [{ ...base, mode: "bookmark", kind: "group", entry: s.group, groupPath: [1] }],
+	});
+	s.actions.get("ブックマークから削除")!();
+	expect(modals.confirm).toHaveLength(0);
+	expect(s.instance.items).not.toContain(s.group);
 });
 
 it("いくつかのブックマークの名前変更を削除します", () => {

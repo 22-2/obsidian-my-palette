@@ -11,6 +11,7 @@ import type { BookmarkGroupItem } from "src/features/search/bookmark/bookmarkGro
 import {
 	addFileBookmarks,
 	canEditBookmarks,
+	countNestedBookmarks,
 	createBookmarkGroup,
 	getBookmarksInstance,
 	moveBookmarks,
@@ -20,6 +21,7 @@ import {
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import { MENU_ACTIONS, withAction } from "src/ui/menuActions";
 import { countLabel } from "src/core/countLabel";
+import { openConfirmPalette } from "src/ui/confirmPalette";
 import { t } from "src/i18n";
 
 interface BookmarkMenuOptions {
@@ -109,9 +111,26 @@ export function addBookmarkMenuItems({
 		);
 		menu.addItem((item) =>
 			withAction(item, MENU_ACTIONS.removeFromBookmarks).onClick(() => {
-				const removed = removeBookmarks(instance, entries);
-				new Notice(t("bookmark.removed", { what: countLabel(removed, "ブックマーク") }));
-				onBookmarksChanged?.();
+				const remove = (): void => {
+					const removed = removeBookmarks(instance, entries);
+					new Notice(
+						t("bookmark.removed", { what: countLabel(removed, "ブックマーク") }),
+					);
+					onBookmarksChanged?.();
+				};
+				// Why: 中身のあるグループは、削除すると中のブックマークもまとめて消えるので、先に確かめる。
+				const nested = countNestedBookmarks(entries);
+				if (nested === 0) {
+					remove();
+					return;
+				}
+				openConfirmPalette(app, {
+					title: t("bookmark.removeGroup.confirm.title"),
+					paragraphs: [t("bookmark.removeGroup.confirm.body", { count: nested })],
+					action: t("bookmark.removeGroup.confirm.action"),
+					allowDoubleClick: true,
+					onConfirm: remove,
+				});
 			}),
 		);
 		return;
