@@ -9,7 +9,7 @@ import {
 	paletteSectionOf,
 	paletteDigitRows,
 } from "src/features/palette/PaletteSearchSession";
-import type { FileResult, GitCommitResult } from "src/core/results";
+import type { BookmarkResult, FileResult, GitCommitResult } from "src/core/results";
 
 async function host() {
 	const settings = structuredClone(DEFAULT_SETTINGS);
@@ -446,5 +446,33 @@ describe("paletteDigitRows", () => {
 	it("モードの中では、先頭から順に行番号を返す", () => {
 		const items = [modeEntry, note("a")];
 		expect(paletteDigitRows({ kind: "mode", modeId: "notes" }, items)).toEqual([0, 1]);
+	});
+});
+
+describe("ブックマークのピン留め", () => {
+	const bookmark = (name: string, pinned: boolean): BookmarkResult => ({
+		id: `bookmark:file:${name}`,
+		mode: "bookmark",
+		kind: "file",
+		primary: name,
+		secondary: name,
+		icon: "bookmark",
+		pinned,
+	});
+
+	it("ピン留めされた行を先頭に出す", async () => {
+		const { plugin } = await host();
+		plugin.providers.bookmark = {
+			search: async () => [
+				bookmark("a.md", false),
+				bookmark("b.md", true),
+				bookmark("c.md", false),
+			],
+		};
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("bookmarks");
+		const results = await session.search();
+		expect(results.map(({ primary }) => primary)).toEqual(["b.md", "a.md", "c.md"]);
+		session.dispose();
 	});
 });

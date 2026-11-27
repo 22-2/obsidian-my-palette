@@ -22,6 +22,7 @@ import {
 	type ExcludedFolderSource,
 } from "src/features/search/excludedFolders";
 import type { FileUsageScoreSource } from "src/features/search/file/fileUsageHistory";
+import type { BookmarkPinSource } from "src/features/search/bookmark/bookmarkPins";
 
 export interface PaletteProviderInstances {
 	fileProvider: FileProvider;
@@ -52,6 +53,8 @@ interface ProviderFactoryOptions {
 	/** Vault 監査は対象の種類と除外設定を読み、このプラグインの除外フォルダーも使う。 */
 	settings: () => MyPaletteSettings;
 	fileUsageHistory?: FileUsageScoreSource;
+	/** ブックマークのモードが、ピン留め済みの行に印を付けるために引く。 */
+	bookmarkPins?: BookmarkPinSource;
 }
 
 /**
@@ -87,6 +90,7 @@ export function createPaletteProviders(
 		app,
 		excludedFolders,
 		() => options.settings().bookmark.view,
+		options.bookmarkPins,
 	);
 	const smartConnectionProvider = new SmartConnectionProvider(app, excludedFolders);
 	const tabProvider = new TabProvider(app);

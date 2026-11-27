@@ -1,6 +1,10 @@
 import type { App, TFile } from "obsidian";
 import { describe, expect, it } from "vitest";
-import { isPaletteSortableMode, sortPaletteResults } from "src/core/paletteSorting";
+import {
+	isPaletteSortableMode,
+	pinnedBookmarksFirst,
+	sortPaletteResults,
+} from "src/core/paletteSorting";
 import type { BookmarkResult, PaletteResult } from "src/core/results";
 
 function fakeApp(recent: string[] = []): App {
@@ -98,5 +102,59 @@ describe("ブックマークの並べ替え", () => {
 	it("並べ替えを指定しなければ、元の順序をそのまま返す", () => {
 		const results = [bookmarkFile("b.md", 1), group, bookmarkFile("a.md", 2)];
 		expect(sortPaletteResults(fakeApp(), results, undefined)).toEqual(results);
+	});
+});
+
+describe("ピン留めされたブックマークの先頭への集約", () => {
+	const pin = (result: BookmarkResult): BookmarkResult => ({ ...result, pinned: true });
+
+	it("ピン留めされた行を、元の順序を保ったまま先頭に集める", () => {
+		const results = [
+			bookmarkFile("a.md", 1),
+			pin(bookmarkFile("b.md", 2)),
+			group,
+			pin(search),
+			bookmarkFile("c.md", 3),
+		];
+		expect(ids(pinnedBookmarksFirst(results))).toEqual([
+			"bookmark:file:b.md",
+			search.id,
+			"bookmark:file:a.md",
+			group.id,
+			"bookmark:file:c.md",
+		]);
+	});
+
+	it("ピン留めが無ければ、順序を変えない", () => {
+		const results = [bookmarkFile("b.md", 1), group, bookmarkFile("a.md", 2)];
+		expect(pinnedBookmarksFirst(results)).toEqual(results);
+	});
+
+	it("並べ替えたあとにも先頭を保つ", () => {
+		const sorted = sortPaletteResults(
+			fakeApp(),
+			[bookmarkFile("a.md", 1), pin(bookmarkFile("z.md", 2)), bookmarkFile("b.md", 3)],
+			{ key: "name", desc: false },
+		);
+		expect(ids(pinnedBookmarksFirst(sorted))).toEqual([
+			"bookmark:file:z.md",
+			"bookmark:file:a.md",
+			"bookmark:file:b.md",
+		]);
+	});
+
+	it("ブックマーク以外の行は、ピン留めの印があっても動かさない", () => {
+		const note: PaletteResult = {
+			id: "file:x.md",
+			mode: "file",
+			primary: "x",
+			secondary: "x.md",
+			icon: "file",
+			vaultPath: "x.md",
+		};
+		expect(ids(pinnedBookmarksFirst([note, pin(bookmarkFile("a.md", 1))]))).toEqual([
+			"bookmark:file:a.md",
+			"file:x.md",
+		]);
 	});
 });

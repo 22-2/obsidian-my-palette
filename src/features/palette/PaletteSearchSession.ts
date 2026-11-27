@@ -28,6 +28,7 @@ import { BOOKMARK_PATH_SEPARATOR } from "src/features/search/bookmark/bookmarks"
 import { sortHomeItems } from "src/features/palette/homeItems";
 import {
 	isPaletteSortableMode,
+	pinnedBookmarksFirst,
 	sortPaletteResults,
 	type PaletteSort,
 	type PaletteSortMode,
@@ -253,7 +254,9 @@ export class PaletteSearchSession {
 		else this.sortingByMode.delete(mode);
 		this.state = {
 			...this.state,
-			results: sortPaletteResults(this.plugin.app, this.unsortedResults, sorting),
+			results: pinnedBookmarksFirst(
+				sortPaletteResults(this.plugin.app, this.unsortedResults, sorting),
+			),
 		};
 		this.emit();
 	}
@@ -343,12 +346,14 @@ export class PaletteSearchSession {
 						});
 			if (this.disposed || generation !== this.generation) return [];
 			this.unsortedResults = [...this.modeEntries(input), ...providerResults];
-			let results = sortPaletteResults(
-				this.plugin.app,
-				this.unsortedResults,
-				isPaletteSortableMode(parsed.mode)
-					? this.sortingByMode.get(parsed.mode)
-					: undefined,
+			let results = pinnedBookmarksFirst(
+				sortPaletteResults(
+					this.plugin.app,
+					this.unsortedResults,
+					isPaletteSortableMode(parsed.mode)
+						? this.sortingByMode.get(parsed.mode)
+						: undefined,
+				),
 			);
 			if (this.listsModes && this.route.kind === "home" && this.plugin.homeItems)
 				results = sortHomeItems(

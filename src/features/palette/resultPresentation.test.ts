@@ -42,3 +42,26 @@ describe("一致したメタデータのプレゼンテーション", () => {
 		});
 	});
 });
+
+describe("ブックマークのプレゼンテーション", () => {
+	const bookmark = (pinned?: boolean) =>
+		toPaletteSelectionItem(
+			{} as App,
+			{
+				id: "bookmark:file:a.md",
+				mode: "bookmark",
+				kind: "file",
+				primary: "a",
+				secondary: "a.md",
+				icon: "bookmark",
+				pinned,
+			},
+			{ openExternalMarkdownInObsidian: true },
+		);
+
+	it("ピン留めされた行には、ピンの印を付ける", () => {
+		expect(bookmark(true).pinned).toBe(true);
+		expect(bookmark(false).pinned).toBe(false);
+		expect(bookmark(undefined).pinned).toBe(false);
+	});
+});

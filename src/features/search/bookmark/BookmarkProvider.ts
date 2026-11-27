@@ -15,8 +15,14 @@ import {
 	getBookmarksInstance,
 } from "src/features/search/bookmark/bookmarks";
 import {
+	bookmarkPinKey,
+	EMPTY_BOOKMARK_PIN_SOURCE,
+	type BookmarkPinSource,
+} from "src/features/search/bookmark/bookmarkPins";
+import {
 	bookmarkChildren,
 	bookmarkDescendants,
+	bookmarkGroupTitles,
 	bookmarkListAt,
 	type BookmarkGroupPath,
 	type BookmarkNode,
@@ -38,6 +44,7 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 		private readonly app: App,
 		private readonly excludedFolders: ExcludedFolderSource = EMPTY_EXCLUDED_FOLDER_SOURCE,
 		private readonly view: BookmarkViewSource = FLAT_VIEW_SOURCE,
+		private readonly pins: BookmarkPinSource = EMPTY_BOOKMARK_PIN_SOURCE,
 	) {}
 
 	async search({ query, bookmarkGroup }: PaletteSearchRequest): Promise<BookmarkResult[]> {
@@ -45,7 +52,7 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 		const results =
 			this.view() === "tree"
 				? this.treeResults(items, query, bookmarkGroup ?? [])
-				: this.toResults(bookmarkDescendants(items, []), false);
+				: this.toResults(bookmarkDescendants(items, []), false, []);
 		// search種別には紐づくファイルがないため、file種別のみ共通除外を適用する。
 		const visible = filterExcludedFolders(this.excludedFolders, results, (result) =>
 			result.kind === "file" ? result.file?.path : undefined,
@@ -67,23 +74,32 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 		scope: BookmarkGroupPath,
 	): BookmarkResult[] {
 		const list = bookmarkListAt(items, scope);
-		if (!list) throw new Error(t("bookmark.groupGone"));
+		const scopeTitles = bookmarkGroupTitles(items, scope);
+		if (!list || !scopeTitles) throw new Error(t("bookmark.groupGone"));
 		const nodes = query.trim()
 			? bookmarkDescendants(list, scope)
 			: bookmarkChildren(list, scope);
-		return this.toResults(nodes, true);
+		return this.toResults(nodes, true, scopeTitles);
 	}
 
-	private toResults(nodes: readonly BookmarkNode[], includeGroups: boolean): BookmarkResult[] {
-		return nodes.flatMap((node) => this.toResult(node, includeGroups));
+	/** `rootTitles` は、最上位から探索の起点のグループまでのタイトル。ピン留めの鍵に使う。 */
+	private toResults(
+		nodes: readonly BookmarkNode[],
+		includeGroups: boolean,
+		rootTitles: readonly string[],
+	): BookmarkResult[] {
+		return nodes.flatMap((node) => this.toResult(node, includeGroups, rootTitles));
 	}
 
 	private toResult(
 		{ entry: item, path, trail }: BookmarkNode,
 		includeGroups: boolean,
+		rootTitles: readonly string[],
 	): BookmarkResult[] {
 		const label = item.title || item.path || item.query || t("bookmark.untitled");
 		const display = [...trail, label].join(BOOKMARK_PATH_SEPARATOR);
+		const pinKey = bookmarkPinKey(item, [...rootTitles, ...trail, label]);
+		const pinned = pinKey !== undefined && this.pins.has(pinKey);
 		if (item.type === "group") {
 			if (!includeGroups) return [];
 			return [
@@ -96,6 +112,8 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 					kind: "group",
 					entry: item,
 					groupPath: path,
+					pinKey,
+					pinned,
 				},
 			];
 		}
@@ -115,6 +133,8 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 					kind: "file",
 					file,
 					entry: item,
+					pinKey,
+					pinned,
 				},
 			];
 		}
@@ -129,6 +149,8 @@ export class BookmarkProvider implements PaletteProvider<BookmarkResult> {
 					kind: "search",
 					query: item.query,
 					entry: item,
+					pinKey,
+					pinned,
 				},
 			];
 		}

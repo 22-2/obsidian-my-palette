@@ -37,6 +37,7 @@ import { ICONS } from "src/core/icons";
 import { logger, setDebugLogging } from "src/core/logger";
 import { t } from "src/i18n";
 import { HomeItems } from "src/features/palette/homeItems";
+import { BookmarkPins } from "src/features/search/bookmark/bookmarkPins";
 
 export default class MyPalettePlugin extends Plugin {
 	settings: MyPaletteSettings = DEFAULT_SETTINGS;
@@ -82,6 +83,7 @@ export default class MyPalettePlugin extends Plugin {
 	private recentCommands?: RecentCommandService;
 	recentTagStore!: RecentTagStore;
 	homeItems!: HomeItems;
+	bookmarkPins!: BookmarkPins;
 	readonly paletteOpener = new PaletteOpener(this.app, this);
 
 	async onload(): Promise<void> {
@@ -103,6 +105,8 @@ export default class MyPalettePlugin extends Plugin {
 		await this.fileUsageHistory.load();
 		this.homeItems = new HomeItems(this.app);
 		await this.homeItems.load(this.app.workspace.getLastOpenFiles?.() ?? []);
+		this.bookmarkPins = new BookmarkPins(this.app);
+		await this.bookmarkPins.load();
 		registerPluginEvents(this);
 		const providers = createPaletteProviders(this.app, this.everythingClient, {
 			vaultExtensions: () => this.settings.everything.vaultExtensions,
@@ -115,6 +119,7 @@ export default class MyPalettePlugin extends Plugin {
 			everythingSettings: () => this.settings.everything,
 			settings: () => this.settings,
 			fileUsageHistory: this.fileUsageHistory,
+			bookmarkPins: this.bookmarkPins,
 		});
 		this.fileProvider = providers.fileProvider;
 		this.commandProvider = providers.commandProvider;
@@ -165,6 +170,7 @@ export default class MyPalettePlugin extends Plugin {
 		void this.recentTagStore?.dispose();
 		void this.fileUsageHistory?.dispose();
 		void this.homeItems?.dispose();
+		void this.bookmarkPins?.dispose();
 		logger.debug("Plugin unloaded");
 	}
 

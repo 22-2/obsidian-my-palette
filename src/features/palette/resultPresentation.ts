@@ -97,7 +97,7 @@ export function toPaletteSelectionItem(
 			: {};
 	return {
 		label: result.primary,
-		pinned: options.pinned,
+		pinned: options.pinned || (result.mode === "bookmark" && result.pinned === true),
 		description: usesPath ? compactPath(result.secondary) : result.secondary,
 		descriptionTitle: usesPath ? result.secondary : undefined,
 		icon: result.icon,

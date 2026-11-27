@@ -71,6 +71,16 @@ export function paletteSortPresentation(sorting: PaletteSort | undefined): Palet
 	};
 }
 
+/**
+ * ピン留めされたブックマークを、元の順序を保ったまま先頭へ集める。並べ替えのあとに適用する。
+ * Why: ピン留めは、並べ替えのキーに関わらず、いつも最初に見えるべきだから。
+ */
+export function pinnedBookmarksFirst(results: readonly PaletteResult[]): PaletteResult[] {
+	const isPinned = (result: PaletteResult): boolean =>
+		result.mode === "bookmark" && result.pinned === true;
+	return [...results.filter(isPinned), ...results.filter((result) => !isPinned(result))];
+}
+
 /** ファイル関連の結果だけを、他の行の位置を保ったまま並べ替える。 */
 export function sortPaletteResults(
 	app: App,

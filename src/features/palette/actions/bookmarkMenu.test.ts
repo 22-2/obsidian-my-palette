@@ -216,3 +216,47 @@ it("ブックマーク プラグインがオフであるか、結果がファイ
 	});
 	expect(s.actions.size).toBe(0);
 });
+
+it("ブックマークをピン留めし、すべて済みなら解除に切り替える", () => {
+	const s = setup();
+	const toggle = vi.fn();
+	const plugin = { ...s.plugin, bookmarkPins: { toggle } } as unknown as MyPalettePlugin;
+	const changed = vi.fn();
+	const pinnable = (pinKey: string, pinned: boolean): PaletteResult => ({
+		...base,
+		mode: "bookmark",
+		kind: "file",
+		entry: s.a,
+		pinKey,
+		pinned,
+	});
+
+	addBookmarkMenuItems({
+		menu: s.menu,
+		plugin,
+		results: [pinnable("file:a.md", false), pinnable("file:b.md", true)],
+		onBookmarksChanged: changed,
+	});
+	expect([...s.actions.keys()]).toContain("ピン留め");
+	s.actions.get("ピン留め")!();
+	expect(toggle).toHaveBeenCalledWith(["file:a.md", "file:b.md"]);
+	expect(changed).toHaveBeenCalledOnce();
+
+	const unpinMenu = setup();
+	addBookmarkMenuItems({
+		menu: unpinMenu.menu,
+		plugin: { ...unpinMenu.plugin, bookmarkPins: { toggle } } as unknown as MyPalettePlugin,
+		results: [pinnable("file:a.md", true)],
+	});
+	expect([...unpinMenu.actions.keys()]).toContain("ピン留めを解除");
+});
+
+it("ピン留めの鍵を持たない行には、ピン留めの項目を出さない", () => {
+	const s = setup();
+	addBookmarkMenuItems({
+		menu: s.menu,
+		plugin: s.plugin,
+		results: [bookmarkResult(s.a)],
+	});
+	expect([...s.actions.keys()]).not.toContain("ピン留め");
+});

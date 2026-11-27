@@ -308,3 +308,20 @@ test("Bookmarks sorts the bookmarked notes from the status bar and leaves groups
 	await menuItems(page).filter({ hasText: "名前" }).click();
 	await expect.poll(() => rowLabels(page)).toEqual(["Gamma.md", "Reading", "Alpha.md"]);
 });
+
+test("a pinned bookmark stays at the top and can be unpinned", async ({ obsidian }) => {
+	await seedBookmarkTree(obsidian);
+	const page = await openHomeWith(obsidian, "bk ");
+	const original = ["Alpha.md", "Reading › Beta.md", "Reading › Deep › Gamma.md"];
+	await expect.poll(() => rowLabels(page)).toEqual(original);
+
+	await page.locator(MODAL_ROW).nth(2).click({ button: "right" });
+	await menuItems(page).filter({ hasText: "ピン留め" }).click();
+	await expect
+		.poll(() => rowLabels(page))
+		.toEqual(["Reading › Deep › Gamma.md", "Alpha.md", "Reading › Beta.md"]);
+
+	await page.locator(MODAL_ROW).first().click({ button: "right" });
+	await menuItems(page).filter({ hasText: "ピン留めを解除" }).click();
+	await expect.poll(() => rowLabels(page)).toEqual(original);
+});

@@ -2,7 +2,8 @@ import type { BookmarkEntry } from "src/core/bookmarkEntry";
 import { Notice } from "obsidian";
 import type MyPalettePlugin from "src/main";
 import { resolveVaultFile } from "src/features/palette/actions/resultFile";
-import type { PaletteResult } from "src/core/results";
+import type { BookmarkResult, PaletteResult } from "src/core/results";
+import { ICONS } from "src/core/icons";
 import {
 	BookmarkGroupModal,
 	BookmarkTitleModal,
@@ -33,6 +34,14 @@ interface BookmarkMenuOptions {
 	onBookmarksChanged?: () => void;
 	/** 別のモードからファイルをブックマークしたら、モーダルのパレットを閉じる。 */
 	onNoteActionDone?: () => void;
+}
+
+/** ピン留めを切り替えられる、鍵を持つブックマークの行。 */
+function pinnableBookmarks(results: readonly PaletteResult[]): BookmarkResult[] {
+	return results.filter(
+		(result): result is BookmarkResult =>
+			result.mode === "bookmark" && result.pinKey !== undefined,
+	);
 }
 
 function bookmarkEntries(results: readonly PaletteResult[]): BookmarkEntry[] {
@@ -83,6 +92,20 @@ export function addBookmarkMenuItems({
 					// Why: 現在のタイトルを選択しておき、入力すると置き換わるようにする。
 					modal.inputEl.select();
 				}),
+			);
+		}
+		const pinnable = pinnableBookmarks(results);
+		if (pinnable.length > 0) {
+			// Why: すべてピン留め済みのときだけ解除にする。混ざっていれば、まだのものをまとめてピン留めする。
+			const allPinned = pinnable.every(({ pinned }) => pinned);
+			menu.addItem((item) =>
+				item
+					.setTitle(t(allPinned ? "bookmark.unpin" : "bookmark.pin"))
+					.setIcon(allPinned ? ICONS.unpin : ICONS.pin)
+					.onClick(() => {
+						plugin.bookmarkPins.toggle(pinnable.flatMap(({ pinKey }) => pinKey ?? []));
+						onBookmarksChanged?.();
+					}),
 			);
 		}
 		menu.addItem((item) =>

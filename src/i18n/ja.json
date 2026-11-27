@@ -679,6 +679,8 @@
 	"bookmark.newGroup.create": "グループ「{title}」を作成",
 	"bookmark.newGroup.hint": "グループの名前を入力してください",
 	"bookmark.footer.newGroup": "作成先: {name}",
+	"bookmark.pin": "ピン留め",
+	"bookmark.unpin": "ピン留めを解除",
 	"bookmark.viewChoice.label": "表示",
 	"bookmark.view.flat": "フラット",
 	"bookmark.view.tree": "ツリー",

@@ -145,6 +145,10 @@ export interface BookmarkResult extends BaseResult {
 	entry?: BookmarkEntry;
 	/** group だけ: 最上位から、このグループまでのインデックスのパス。 */
 	groupPath?: readonly number[];
+	/** ピン留めの鍵。ピン留めの切り替えと、ピン留め済みかどうかの判定に使う。 */
+	pinKey?: string;
+	/** ピン留めされている。一覧では、並べ替えのあとでも先頭に並ぶ。 */
+	pinned?: boolean;
 }
 
 /** ツリービューのグループの行。選ぶと、同じパレットのまま、そのグループの中へ入る。 */

@@ -179,3 +179,52 @@ describe("BookmarkProvider のエイリアス", () => {
 		expect(results[0].primary).toBe("notes/a.md");
 	});
 });
+
+describe("BookmarkProvider のピン留め", () => {
+	function pinnedProvider(view: BookmarkView, keys: string[]) {
+		const t = tree();
+		const files = new Map(EXISTING.map((path) => [path, vaultFile(path)]));
+		const app = {
+			internalPlugins: { getEnabledPluginById: () => ({ items: t.items }) },
+			vault: { getAbstractFileByPath: (path: string) => files.get(path) ?? null },
+			metadataCache: { getFileCache: () => ({}) },
+		} as unknown as App;
+		return new BookmarkProvider(app, undefined, () => view, {
+			has: (key) => keys.includes(key),
+		});
+	}
+
+	it("ファイルと検索には、パスとクエリの鍵でピン留めの印を付ける", async () => {
+		const provider = pinnedProvider("flat", ["file:b.md", "search:tag:#x"]);
+		const results = await provider.search({ mode: "bookmark", query: "" });
+		expect(results.map(({ pinKey, pinned }) => [pinKey, pinned])).toEqual([
+			["file:notes/a.md", false],
+			["file:b.md", true],
+			["search:tag:#x", true],
+		]);
+	});
+
+	it("グループには、最上位からのタイトルをたどった鍵を付ける", async () => {
+		const provider = pinnedProvider("tree", ["group:Work/Inner"]);
+		const inWork = await provider.search({ mode: "bookmark", query: "", bookmarkGroup: [1] });
+		expect(inWork[0]).toMatchObject({
+			kind: "group",
+			pinKey: "group:Work/Inner",
+			pinned: true,
+		});
+		// 検索で入れ子の中から見つかったグループも、同じ鍵になる。
+		const found = await provider.search({ mode: "bookmark", query: "inner" });
+		expect(found.find(({ kind }) => kind === "group")).toMatchObject({
+			pinKey: "group:Work/Inner",
+			pinned: true,
+		});
+	});
+
+	it("ピン留めの情報が無ければ、どれもピン留めされていない", async () => {
+		const results = await fixture(tree().items, "flat", EXISTING).search({
+			mode: "bookmark",
+			query: "",
+		});
+		expect(results.every(({ pinned }) => pinned === false)).toBe(true);
+	});
+});

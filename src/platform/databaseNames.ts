@@ -9,5 +9,6 @@ export const DATABASE_NAMES = {
 	recentTags: "my-palette-recent-tags",
 	homeRecent: "my-palette-home-recent",
 	homePins: "my-palette-home-pins",
+	bookmarkPins: "my-palette-bookmark-pins",
 	ignoredNotes: "my-palette-ignored-notes",
 } as const;
