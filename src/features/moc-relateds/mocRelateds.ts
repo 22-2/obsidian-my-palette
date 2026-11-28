@@ -10,18 +10,16 @@ import {
 	relatedsLineRange,
 	removeLinkFromMocRelateds,
 } from "src/features/moc-relateds/mocRelatedsCore";
-import { getVaultFullPath, isUserIgnoredPath } from "src/features/ignored-notes/ignoredPaths";
+import { isUserIgnoredPath } from "src/features/ignored-notes/ignoredPaths";
 import { materializeIgnoredNote } from "src/features/ignored-notes/ignoredNoteMaterializer";
-import {
-	addCopyPathListMenuItems,
-	addCopyPathMenuItems,
-	copyPathListToClipboard,
-	copyPathToClipboard,
-} from "src/ui/pathClipboard";
+import { addCopyPathMenuItems } from "src/ui/pathClipboard";
 import { ignoredToggleOptions } from "src/features/palette/ignoredToggle";
 import { runResultAction, type ActionKind } from "src/features/palette/resultActions";
 import { executePaletteResult } from "src/features/palette/executePaletteResult";
-import { matchedMetadataPresentation } from "src/features/palette/resultPresentation";
+import {
+	getCopyablePaths,
+	matchedMetadataPresentation,
+} from "src/features/palette/resultPresentation";
 import { relationPaths } from "src/core/noteRelations";
 import { isExcludedFolder } from "src/features/search/excludedFolders";
 import { openPaletteResultInBackground } from "src/features/palette/backgroundResultActions";
@@ -114,7 +112,7 @@ async function openCandidateInBackground(
 	await openPaletteResultInBackground(plugin, result);
 }
 
-function populateCandidateMenu(
+function addCandidateOpenMenuItems(
 	plugin: MyPalettePlugin,
 	item: SelectionItem,
 	menu: PaletteMenu,
@@ -140,14 +138,6 @@ function populateCandidateMenu(
 			void runCandidateAction(plugin, result, "horizontal");
 		},
 	});
-	addCopyPathMenuItems(
-		menu,
-		{
-			relativePath: result.vaultPath,
-			absolutePath: getVaultFullPath(plugin.app, result.vaultPath) ?? undefined,
-		},
-		(path) => void copyPathToClipboard(path),
-	);
 }
 
 /** ノートが MOC の Relateds 項目の中からリンクしているパス。本文の別の場所のリンクは無視する。 */
@@ -306,20 +296,16 @@ class MocTargetModal extends MocRelatedsModal {
 		selected: readonly MultiSelectCandidate<string>[],
 		close: () => void,
 	): void {
-		if (selected.length === 1) {
-			populateCandidateMenu(this.plugin, selected[0].item, menu, close);
-			return;
-		}
-		// Why: 複数選択では開くべき1つのノートがないので、選んだすべてのパスに働く操作を出す。
-		// パレット自身のメニューと同じく、そうする。
-		addCopyPathListMenuItems(
+		// Why: 複数選択では開くべき1つのノートがないので、開く操作は出さず、
+		// 選んだすべてのパスに働くコピーだけを出す。パレット自身のメニューと同じく、そうする。
+		if (selected.length === 1)
+			addCandidateOpenMenuItems(this.plugin, selected[0].item, menu, close);
+		addCopyPathMenuItems(
 			menu,
-			selected.map(({ value, item }) => ({
-				fileName: item.label,
-				relativePath: value,
-				absolutePath: getVaultFullPath(this.plugin.app, value) ?? undefined,
-			})),
-			(values) => void copyPathListToClipboard(values),
+			selected.flatMap(({ item }) => {
+				const result = toCandidateResult(this.plugin, item);
+				return result ? [getCopyablePaths(this.plugin.app, result)] : [];
+			}),
 		);
 	}
 

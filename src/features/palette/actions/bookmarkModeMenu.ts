@@ -2,7 +2,7 @@ import { Notice, type App, type TFile } from "obsidian";
 import type MyPalettePlugin from "src/main";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import { addMenuAction, addSubmenuAction, MENU_ACTIONS } from "src/ui/menuActions";
-import { copyPathListToClipboard } from "src/ui/pathClipboard";
+import { copyPathListToClipboard } from "src/ui/copyOperations";
 import { countLabel } from "src/core/countLabel";
 import { getBaseViewFilePaths } from "src/platform/obsidianInternals";
 import { BookmarkGroupNameModal } from "src/features/search/bookmark/BookmarkGroupModal";

@@ -45,9 +45,10 @@ vi.mock("src/features/tags/tagMenu", () => ({
 	populateTagMenu: vi.fn(),
 }));
 vi.mock("src/ui/pathClipboard", () => ({
-	addCopyPathListSubmenu: vi.fn(),
 	addCopyPathSubmenu: vi.fn(),
-	copyPathListToClipboard: vi.fn(),
+}));
+vi.mock("src/ui/copyOperations", async (importOriginal) => ({
+	...(await importOriginal<typeof import("src/ui/copyOperations")>()),
 	copyPathToClipboard: vi.fn(),
 }));
 vi.mock("obsidian", () => ({
@@ -179,7 +180,6 @@ async function stubEditingHelpers() {
 		named("ノートを削除")(menu),
 	);
 	vi.mocked(mocks.copy.addCopyPathSubmenu).mockImplementation(named("パスをコピー"));
-	vi.mocked(mocks.copy.addCopyPathListSubmenu).mockImplementation(named("パスをコピー"));
 }
 
 it.each([false, true])(

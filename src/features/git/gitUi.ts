@@ -4,7 +4,7 @@ import type MyPalettePlugin from "src/main";
 import type { GitFileResult } from "src/core/results";
 import { getVaultRootPath } from "src/features/ignored-notes/ignoredPaths";
 import type { PaletteMenu } from "src/ui/paletteMenu";
-import { copyPathToClipboard } from "src/ui/pathClipboard";
+import { copyPathToClipboard } from "src/ui/copyOperations";
 import {
 	contentReference,
 	git,
