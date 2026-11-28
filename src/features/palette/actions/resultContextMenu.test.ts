@@ -461,3 +461,83 @@ it("絶対パスがなく外部エディターしか出せないときは、サ�
 	expect(f.groups()).toEqual([["外部エディターで開く"], ["パスをコピー"]]);
 	expect(f.submenus.size).toBe(0);
 });
+
+/** Git履歴の変更ファイルの結果。メニューの並びだけを見るので、コミットの中身は最低限にする。 */
+function gitFile(path: string): PaletteResult {
+	return {
+		id: `git-file:${path}`,
+		mode: "git",
+		kind: "file",
+		root: "C:/vault",
+		primary: path,
+		secondary: path,
+		icon: "file",
+		commit: {
+			id: "git:a",
+			mode: "git",
+			kind: "commit",
+			primary: "",
+			secondary: "",
+			icon: "git-commit-horizontal",
+			hash: "a".repeat(40),
+			parents: ["b".repeat(40)],
+		},
+		change: { status: "M", path },
+	};
+}
+
+const GIT_APP = { vault: { getName: () => "Vault", adapter: {} } } as unknown as App;
+
+it("Git履歴の変更ファイルを1件選ぶと、開く操作とコピーのサブメニューを出す", async () => {
+	const f = fixture(false);
+	const result = gitFile("a.md");
+	populatePaletteResultMenu({
+		...f.options,
+		app: GIT_APP,
+		plugin: { app: GIT_APP } as MyPalettePlugin,
+		result,
+		selectedItems: [result],
+	});
+
+	expect(f.groups()).toEqual([
+		["この時点の内容を開く", "変更差分を表示", "一時ファイルとして復元", "GitHubで開く"],
+		["コピー"],
+	]);
+	f.actions.get("この時点の内容を開く")!();
+	expect(f.options.activate).toHaveBeenCalledExactlyOnceWith("primary", result);
+});
+
+it("Git履歴の変更ファイルを複数選ぶと、選択件数の行と、まとめてコピーするサブメニューだけを出す", async () => {
+	const { addSelectionHeader } = await import("src/features/palette/actions/selectionHeader");
+	const f = fixture(false);
+	const selectedItems = [gitFile("a.md"), gitFile("b.md")];
+	populatePaletteResultMenu({
+		...f.options,
+		app: GIT_APP,
+		plugin: { app: GIT_APP } as MyPalettePlugin,
+		result: selectedItems[1],
+		selectedItems,
+	});
+
+	expect(addSelectionHeader).toHaveBeenLastCalledWith(expect.anything(), 2);
+	expect(f.groups()).toEqual([["コピー"]]);
+	expect(f.submenus.get("コピー")).toContain("Obsidianリンクをまとめてコピー");
+	expect(f.actions.has("この時点の内容を開く")).toBe(false);
+});
+
+it("Git履歴のコミットの結果は、変更ファイルを表示する操作とハッシュのコピーを出す", () => {
+	const f = fixture(false);
+	const commit: PaletteResult = {
+		id: "git:a",
+		mode: "git",
+		kind: "commit",
+		primary: "追加",
+		secondary: "",
+		icon: "git-commit-horizontal",
+		hash: "a".repeat(40),
+		parents: [],
+	};
+	populatePaletteResultMenu({ ...f.options, result: commit, selectedItems: [commit] });
+
+	expect(f.groups()).toEqual([["変更されたファイルを表示", "コミットハッシュをコピー"]]);
+});

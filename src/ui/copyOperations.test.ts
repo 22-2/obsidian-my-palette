@@ -1,4 +1,3 @@
-import type { PaletteMenu } from "src/ui/paletteMenu";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	addCopyEntries,
@@ -7,6 +6,7 @@ import {
 	type CopyOperation,
 } from "src/ui/copyOperations";
 import type { MenuAction } from "src/ui/menuActions";
+import { recordingMenu } from "src/ui/testing/recordingMenu";
 
 const hoisted = vi.hoisted(() => ({ notices: [] as string[] }));
 
@@ -52,40 +52,6 @@ const linkOperation: CopyOperation<Target> = {
 	value: (target) => target.link ?? "",
 };
 
-/** 項目名と、項目ごとのクリック処理を記録するメニュー。サブメニューは項目名ごとに記録する。 */
-function fakeMenu() {
-	const titles: string[] = [];
-	const clicks = new Map<string, () => void>();
-	const submenus = new Map<string, string[]>();
-	const make = (record: string[]): PaletteMenu =>
-		({
-			addItem: (configure: (item: unknown) => void) => {
-				let title = "";
-				const item = {
-					setTitle: (value: string) => {
-						title = value;
-						record.push(value);
-						return item;
-					},
-					setIcon: () => item,
-					setAccessKey: () => item,
-					setSearchTerms: () => item,
-					setSubmenu: () => {
-						const children: string[] = [];
-						submenus.set(title, children);
-						return make(children);
-					},
-					onClick: (callback: () => void) => {
-						clicks.set(title, callback);
-						return item;
-					},
-				};
-				configure(item);
-			},
-		}) as unknown as PaletteMenu;
-	return { menu: make(titles), titles, clicks, submenus };
-}
-
 /** クリップボードへの書き込みと通知が済むまで待つ。 */
 async function settle(): Promise<void> {
 	await new Promise((resolve) => setTimeout(resolve, 0));
@@ -112,7 +78,10 @@ describe("copyEntries", () => {
 
 	it("どの対象もコピーできない操作は出さない", () => {
 		expect(copyEntries([linkOperation], [{ name: "a" }, { name: "b" }])).toEqual([]);
-		expect(copyEntries([linkOperation], [])).toEqual([]);
+	});
+
+	it("対象が0件なら、可否を決める関数のない操作も出さない", () => {
+		expect(copyEntries([{ action: COPY, value: () => "x" }], [])).toEqual([]);
 	});
 
 	it("一部の対象だけコピーできるなら項目を出し、コピーできる対象の値だけを改行でつなぐ", async () => {
@@ -242,7 +211,7 @@ describe("メニューへの追加", () => {
 	const targets: Target[] = [{ name: "a", link: "L1" }];
 
 	it("addCopyEntries は項目をそのまま並べ、選ぶとコピーする", async () => {
-		const { menu, titles, clicks } = fakeMenu();
+		const { menu, titles, clicks } = recordingMenu();
 		addCopyEntries(menu, copyEntries(operations, targets));
 		expect(titles).toEqual(["リンクをコピー", "名前をコピー"]);
 		clicks.get("名前をコピー")!();
@@ -251,14 +220,14 @@ describe("メニューへの追加", () => {
 	});
 
 	it("addFoldedCopyEntries は、2つ以上なら既定の「パスをコピー」に畳む", () => {
-		const { menu, titles, submenus } = fakeMenu();
+		const { menu, titles, submenus } = recordingMenu();
 		addFoldedCopyEntries(menu, copyEntries(operations, targets));
 		expect(titles).toEqual(["パスをコピー"]);
 		expect(submenus.get("パスをコピー")).toEqual(["リンクをコピー", "名前をコピー"]);
 	});
 
 	it("addFoldedCopyEntries は、渡されたサブメニューの項目に畳める", () => {
-		const { menu, titles, submenus } = fakeMenu();
+		const { menu, titles, submenus } = recordingMenu();
 		addFoldedCopyEntries(menu, copyEntries(operations, targets), {
 			title: "コピー",
 			icon: "copy",
@@ -268,14 +237,14 @@ describe("メニューへの追加", () => {
 	});
 
 	it("addFoldedCopyEntries は、1つだけなら畳まずにそのまま出す", () => {
-		const { menu, titles, submenus } = fakeMenu();
+		const { menu, titles, submenus } = recordingMenu();
 		addFoldedCopyEntries(menu, copyEntries([operations[1]], targets));
 		expect(titles).toEqual(["名前をコピー"]);
 		expect(submenus.size).toBe(0);
 	});
 
 	it("addFoldedCopyEntries は、項目がなければ何も出さない", () => {
-		const { menu, titles } = fakeMenu();
+		const { menu, titles } = recordingMenu();
 		addFoldedCopyEntries(menu, []);
 		expect(titles).toEqual([]);
 	});

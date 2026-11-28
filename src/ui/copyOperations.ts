@@ -42,6 +42,7 @@ export function copyEntries<T>(
 ): CopyEntry[] {
 	// Why: 項目を選ぶのはメニューを開いたあとなので、その間に呼び出し側の配列が変わっても影響しないよう写しを持つ。
 	const snapshot = [...targets];
+	if (snapshot.length === 0) return [];
 	const multiple = snapshot.length > 1;
 	return operations
 		.filter(({ available }) => !available || snapshot.some(available))

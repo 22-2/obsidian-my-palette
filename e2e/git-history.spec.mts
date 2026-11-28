@@ -155,10 +155,10 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 		t("git.diff"),
 		t("git.restoreCopy"),
 		t("git.openGithub"),
-		t("git.copy"),
+		t("menu.copy"),
 	]);
 	await menuItems(page)
-		.filter({ hasText: t("git.copy") })
+		.filter({ hasText: t("menu.copy") })
 		.click();
 	await expect(menuItems(page)).toContainText([
 		t("git.copyObsidian"),
@@ -175,7 +175,7 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 		.toContain(`https://github.com/example/repo/blob/${parent}/`);
 	await file.click({ button: "right" });
 	await menuItems(page)
-		.filter({ hasText: t("git.copy") })
+		.filter({ hasText: t("menu.copy") })
 		.click();
 	await menuItems(page)
 		.filter({ hasText: t("git.copyObsidian") })
@@ -407,4 +407,85 @@ test("moves the current commit and its back navigation into the sidebar", async 
 	await expect(sidebar.locator(".suggestion-item").filter({ hasText: "移動テスト" })).toHaveClass(
 		/is-active/,
 	);
+});
+
+test("copies the links, paths and hash of every selected Git file, one per line", async ({
+	obsidian,
+}) => {
+	const names = ["複数A.md", "複数B.md", "複数C.md"];
+	for (const name of names) await obsidian.createNote(name, `${name}の本文\n`);
+	const root = await obsidian.evaluateApp(() =>
+		(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+	);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: root, windowsHide: true });
+	git("init");
+	git("config", "user.name", "Tester");
+	git("config", "user.email", "test@example.com");
+	git("add", "--", ...names);
+	git("commit", "-m", "三つ追加");
+	const hash = git("rev-parse", "HEAD").toString().trim();
+	const page = await openHomeWith(obsidian, "git ");
+	const palette = page.locator(".my-palette-suggest-modal").first();
+	await palette.locator(".suggestion-item").filter({ hasText: "三つ追加" }).dblclick();
+	const files = palette.locator(".suggestion-item").filter({ hasText: "複数" });
+	await expect(files).toHaveCount(3);
+	const clipboard = () => obsidian.evaluateApp(() => navigator.clipboard.readText());
+	const openCopyMenu = async () => {
+		await files.nth(0).click();
+		await files.nth(1).click({ modifiers: ["Shift"] });
+		await files.nth(1).click({ button: "right" });
+		await expect(menuItems(page).first()).toHaveText(t("selection.header", { count: 2 }));
+		await menuItems(page)
+			.filter({ hasText: t("menu.copy") })
+			.click();
+	};
+
+	await openCopyMenu();
+	await expect(menuItems(page)).toContainText([
+		t("git.copyObsidian.multiple"),
+		t("git.copyContent.multiple"),
+		t("git.copyGithub.multiple"),
+		t("git.copyPath.multiple"),
+		t("git.copyHash"),
+	]);
+	await expect(menuItems(page).filter({ hasText: t("git.diff") })).toHaveCount(0);
+	await menuItems(page)
+		.filter({ hasText: t("git.copyObsidian.multiple") })
+		.click();
+	await expect.poll(clipboard).toContain("obsidian://my-palette-git?");
+	const links = (await clipboard()).split("\n").map((line) => new URL(line));
+	expect(links).toHaveLength(2);
+	for (const uri of links) expect(uri.searchParams.get("commit")).toBe(hash);
+	// 選んだのは、一覧の先頭の2件。
+	expect(links.map((uri) => uri.searchParams.get("path"))).toEqual(names.slice(0, 2));
+
+	await openCopyMenu();
+	await menuItems(page)
+		.filter({ hasText: t("git.copyPath.multiple") })
+		.click();
+	await expect.poll(clipboard).toBe(names.slice(0, 2).join("\n"));
+
+	await openCopyMenu();
+	await menuItems(page)
+		.filter({ hasText: t("git.copyContent.multiple") })
+		.click();
+	await expect.poll(clipboard).toContain("の本文");
+	expect((await clipboard()).match(/の本文/g)).toHaveLength(2);
+
+	await openCopyMenu();
+	await menuItems(page)
+		.filter({ hasText: t("git.copyHash") })
+		.click();
+	await expect.poll(clipboard).toBe(hash);
+
+	// 1件だけ選んだときは、これまでどおり、そのファイル1つのリンクをコピーする。
+	await files.nth(2).click({ button: "right" });
+	await menuItems(page)
+		.filter({ hasText: t("menu.copy") })
+		.click();
+	await menuItems(page)
+		.filter({ hasText: t("git.copyObsidian") })
+		.click();
+	await expect.poll(clipboard).toContain("obsidian://my-palette-git?");
+	expect((await clipboard()).split("\n")).toHaveLength(1);
 });

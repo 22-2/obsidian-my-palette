@@ -4,7 +4,8 @@ import type MyPalettePlugin from "src/main";
 import type { GitFileResult } from "src/core/results";
 import { getVaultRootPath } from "src/features/ignored-notes/ignoredPaths";
 import type { PaletteMenu } from "src/ui/paletteMenu";
-import { copyPathToClipboard } from "src/ui/copyOperations";
+import { addFoldedCopyEntries, copyEntries, type CopyOperation } from "src/ui/copyOperations";
+import { MENU_ACTIONS, withAction } from "src/ui/menuActions";
 import {
 	contentReference,
 	git,
@@ -89,17 +90,16 @@ interface GitMenuAction {
 	run: () => void;
 }
 
-function gitFileActions(
+/** 1つのファイルの1つの版に対する、開く操作。複数のファイルをまとめては開けないので、1件のときだけ使う。 */
+function gitOpenActions(
 	plugin: MyPalettePlugin,
 	result: GitFileResult,
 	onDone?: () => void,
 	hasSource = true,
-): { open: GitMenuAction[]; copy: GitMenuAction[] } {
+): GitMenuAction[] {
 	const { app } = plugin;
 	const { change, commit, root } = result;
-	const ref = contentReference(commit, change);
 	const open: GitMenuAction[] = [];
-	const copy: GitMenuAction[] = [];
 	const add = (target: GitMenuAction[], title: string, icon: string, action: () => void) =>
 		target.push({ title, icon, run: action });
 	if (hasSource)
@@ -140,59 +140,109 @@ function gitFileActions(
 	}
 	add(open, t("git.openGithub"), "github", () =>
 		run(async () => {
+			const ref = contentReference(commit, change);
 			await electron.shell.openExternal(await githubUrl(root, ref.hash, ref.path));
 		}),
 	);
-	add(
-		copy,
-		t("git.copyObsidian"),
-		"link",
-		() => void copyPathToClipboard(obsidianGitUri(app.vault.getName(), ref.hash, ref.path)),
-	);
-	add(copy, t("git.copyContent"), "copy", () =>
-		run(async () => {
-			await copyPathToClipboard(await readVersion(root, ref.hash, ref.path));
-		}),
-	);
-	add(copy, t("git.copyGithub"), "github", () =>
-		run(async () => {
-			await copyPathToClipboard(await githubUrl(root, ref.hash, ref.path));
-		}),
-	);
-	add(copy, t("git.copyPath"), "copy", () => void copyPathToClipboard(change.path));
-	add(copy, t("git.copyHash"), "copy", () => void copyPathToClipboard(commit.hash));
-	return { open, copy };
+	return open;
 }
 
+/**
+ * 変更ファイルのコピー。選んだファイルが1件でも複数件でも、この定義から項目を出す。
+ * 複数件では、ファイルごとの値を改行でつないでコピーする。
+ * 内容や GitHub のリンクは、項目を選んだときに初めて読む。コミットの内容を指せないファイル
+ * (親のない削除など)があっても、メニュー自体は組み立てられるようにする。
+ */
+export function gitCopyOperations(app: App): CopyOperation<GitFileResult>[] {
+	const reference = ({ commit, change }: GitFileResult) => contentReference(commit, change);
+	return [
+		{
+			action: { title: t("git.copyObsidian"), icon: "link", id: "copy-obsidian-link" },
+			multipleAction: {
+				title: t("git.copyObsidian.multiple"),
+				icon: "link",
+				id: "copy-obsidian-links",
+			},
+			value: (result) => {
+				const ref = reference(result);
+				return obsidianGitUri(app.vault.getName(), ref.hash, ref.path);
+			},
+		},
+		{
+			action: { title: t("git.copyContent"), icon: "copy", id: "copy-version-content" },
+			multipleAction: {
+				title: t("git.copyContent.multiple"),
+				icon: "copy",
+				id: "copy-version-contents",
+			},
+			value: (result) => {
+				const ref = reference(result);
+				return readVersion(result.root, ref.hash, ref.path);
+			},
+		},
+		{
+			action: { title: t("git.copyGithub"), icon: "github", id: "copy-github-link" },
+			multipleAction: {
+				title: t("git.copyGithub.multiple"),
+				icon: "github",
+				id: "copy-github-links",
+			},
+			value: (result) => {
+				const ref = reference(result);
+				return githubUrl(result.root, ref.hash, ref.path);
+			},
+		},
+		{
+			action: { title: t("git.copyPath"), icon: "copy", id: "copy-git-path" },
+			multipleAction: {
+				title: t("git.copyPath.multiple"),
+				icon: "copy",
+				id: "copy-git-paths",
+			},
+			value: (result) => result.change.path,
+		},
+		{
+			// 同じコミットのファイルを選ぶと、ハッシュは重なって1行になる。
+			action: { title: t("git.copyHash"), icon: "copy", id: "copy-commit-hash" },
+			value: (result) => result.commit.hash,
+		},
+	];
+}
+
+/**
+ * 変更ファイルのメニュー。1件なら開く操作とコピー、複数件なら選んだすべてのファイルに働くコピーだけを出す。
+ * 開く・差分・復元などは1つのファイルの版に対する操作なので、複数件では出さない。
+ */
 export function populateGitFileMenu(
 	menu: PaletteMenu,
 	plugin: MyPalettePlugin,
-	result: GitFileResult,
-	activate: () => void,
+	results: readonly GitFileResult[],
+	activate: (result: GitFileResult) => void,
 	onDone?: () => void,
 ): void {
-	menu.addItem((item) =>
-		item
-			.setTitle(
-				result.change.status.startsWith("D") ? t("git.openDeleted") : t("git.openVersion"),
-			)
-			.setIcon("file-text")
-			.onClick(activate),
-	);
-	const actions = gitFileActions(plugin, result, onDone);
-	for (const action of actions.open)
+	const single = results.length === 1 ? results[0] : undefined;
+	if (single) {
 		menu.addItem((item) =>
-			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
+			item
+				.setTitle(
+					single.change.status.startsWith("D")
+						? t("git.openDeleted")
+						: t("git.openVersion"),
+				)
+				.setIcon("file-text")
+				.onClick(() => activate(single)),
 		);
-	menu.addSeparator();
-	let copyMenu!: PaletteMenu;
-	menu.addItem((item) => {
-		copyMenu = item.setTitle(t("git.copy")).setIcon("copy").setAccessKey("C").setSubmenu();
-	});
-	for (const action of actions.copy)
-		copyMenu.addItem((item) =>
-			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
-		);
+		for (const action of gitOpenActions(plugin, single, onDone))
+			menu.addItem((item) =>
+				item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
+			);
+		menu.addSeparator();
+	}
+	addFoldedCopyEntries(
+		menu,
+		copyEntries(gitCopyOperations(plugin.app), results),
+		MENU_ACTIONS.copy,
+	);
 }
 
 /** Obsidian のタブメニューには、サブメニューを使わず同じ操作を並べる。 */
@@ -202,12 +252,13 @@ export function populateGitVersionPaneMenu(
 	result: GitFileResult,
 	hasSource: boolean,
 ): void {
-	const actions = gitFileActions(plugin, result, undefined, hasSource);
 	menu.addSeparator();
-	for (const action of [...actions.open, ...actions.copy])
+	for (const action of gitOpenActions(plugin, result, undefined, hasSource))
 		menu.addItem((item) =>
 			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
 		);
+	for (const { action, run } of copyEntries(gitCopyOperations(plugin.app), [result]))
+		menu.addItem((item) => withAction(item, action).onClick(run));
 }
 
 export function registerGitProtocol(plugin: MyPalettePlugin): void {

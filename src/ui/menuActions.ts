@@ -55,6 +55,8 @@ export const MENU_ACTIONS = {
 	},
 	externalApps: { title: t("menu.externalApps"), icon: ICONS.externalApps, id: "external-apps" },
 
+	/** パス以外(リンクや内容)もコピーするメニューの、コピーの操作をまとめるサブメニュー。 */
+	copy: { title: t("menu.copy"), icon: ICONS.copy, id: "copy" },
 	copyPath: { title: t("menu.copyPath"), icon: ICONS.copyPath, id: "copy-path" },
 	copyFileName: { title: t("menu.copyFileName"), icon: ICONS.copy, id: "copy-file-name" },
 	copyRelativePath: {
@@ -217,6 +219,7 @@ export const ACCESS_KEYS: Readonly<Record<string, string>> = {
 	"open-in-background": "B",
 	"open-side-by-side": "S",
 	"external-apps": "E",
+	copy: "C",
 	"copy-path": "C",
 	"copy-file-name": "N",
 	"copy-file-names": "N",
