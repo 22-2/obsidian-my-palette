@@ -105,6 +105,10 @@ export interface GitFileResult extends BaseResult {
 	change: { status: string; path: string; oldPath?: string };
 }
 
+export function isGitFileResult(result: PaletteResult): result is GitFileResult {
+	return result.mode === "git" && result.kind === "file";
+}
+
 export interface EverythingResult extends BaseResult {
 	mode: "everything";
 	absolutePath: string;

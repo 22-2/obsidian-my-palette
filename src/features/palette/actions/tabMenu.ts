@@ -5,12 +5,7 @@ import type { ActionKind } from "src/features/palette/resultActions";
 import { addSelectionHeader } from "src/features/palette/actions/selectionHeader";
 import { getCopyablePaths } from "src/features/palette/resultPresentation";
 import type { PaletteResult, TabResult } from "src/core/results";
-import {
-	addCopyPathListMenuItems,
-	addCopyPathMenuItems,
-	copyPathListToClipboard,
-	copyPathToClipboard,
-} from "src/ui/pathClipboard";
+import { addCopyPathMenuItems } from "src/ui/pathClipboard";
 import { addTagInsertionMenuItems } from "src/features/tags/tagInsertionMenu";
 import { MENU_ACTIONS, withAction } from "src/ui/menuActions";
 import { ICONS } from "src/core/icons";
@@ -103,15 +98,9 @@ export function populateTabMenu({
 			}),
 	);
 
-	const paths = tabs
-		.map((tab) => getCopyablePaths(app, tab))
-		.filter(({ fileName, relativePath, absolutePath }) =>
-			Boolean(fileName || relativePath || absolutePath),
-		);
-	if (single) {
-		addCopyPathMenuItems(menu, paths[0] ?? {}, (path) => void copyPathToClipboard(path));
-	} else {
-		addCopyPathListMenuItems(menu, paths, (values) => void copyPathListToClipboard(values));
-	}
+	addCopyPathMenuItems(
+		menu,
+		tabs.map((tab) => getCopyablePaths(app, tab)),
+	);
 	addTagInsertionMenuItems(menu, plugin, tabs, onNoteActionDone);
 }

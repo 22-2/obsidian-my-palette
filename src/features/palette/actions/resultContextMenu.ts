@@ -18,7 +18,7 @@ import { addMergeMenuItem } from "src/features/palette/actions/mergeMenu";
 import { isTabResult, populateTabMenu } from "src/features/palette/actions/tabMenu";
 import type { ActionKind } from "src/features/palette/resultActions";
 import { getCopyablePaths, isCopyablePaletteResult } from "src/features/palette/resultPresentation";
-import { isBookmarkGroupResult, type PaletteResult } from "src/core/results";
+import { isBookmarkGroupResult, isGitFileResult, type PaletteResult } from "src/core/results";
 import {
 	getResultAbsolutePath,
 	isDesktopApp,
@@ -27,12 +27,8 @@ import {
 	showInSystemExplorer,
 } from "src/platform/externalOpen";
 import { getTerminalDirectory, openDirectoryInTerminal } from "src/platform/terminal";
-import {
-	addCopyPathListSubmenu,
-	addCopyPathSubmenu,
-	copyPathListToClipboard,
-	copyPathToClipboard,
-} from "src/ui/pathClipboard";
+import { copyPathToClipboard } from "src/ui/copyOperations";
+import { addCopyPathSubmenu } from "src/ui/pathClipboard";
 import { addTagInsertionMenuItems } from "src/features/tags/tagInsertionMenu";
 import { populateTagMenu } from "src/features/tags/tagMenu";
 import { populatePropertyMenu } from "src/features/properties/propertyMenu";
@@ -189,6 +185,17 @@ export function populatePaletteResultMenu({
 		});
 		return;
 	}
+	if (targets.every(isGitFileResult)) {
+		addSelectionHeader(menu, targets.length);
+		populateGitFileMenu(
+			menu,
+			plugin,
+			targets,
+			(file) => void activate("primary", file),
+			onNoteActionDone,
+		);
+		return;
+	}
 	const selectedPaths = selectedItems
 		.filter(isCopyablePaletteResult)
 		.map((item) => getCopyablePaths(app, item))
@@ -200,11 +207,7 @@ export function populatePaletteResultMenu({
 		// 選んだすべてのパスやノートに働く操作を出す。
 		// グループは、単一の結果のメニューと同じ並び(コピー、編集、危険な操作)にする。
 		addSelectionHeader(menu, selectedItems.length);
-		addCopyPathListSubmenu(
-			menu,
-			selectedPaths,
-			(values) => void copyPathListToClipboard(values),
-		);
+		addCopyPathSubmenu(menu, selectedPaths);
 		menu.addSeparator();
 		addFileMoveMenuItem(menu, plugin, selectedItems, onNoteActionDone);
 		addBulkRenameMenuItem(menu, plugin, selectedItems, onNoteActionDone);
@@ -267,17 +270,7 @@ export function populatePaletteResultMenu({
 		);
 		return;
 	}
-	if (result.mode === "git") {
-		if (result.kind === "file") {
-			populateGitFileMenu(
-				menu,
-				plugin,
-				result,
-				() => void activate("primary", result),
-				onNoteActionDone,
-			);
-			return;
-		}
+	if (result.mode === "git" && result.kind === "commit") {
 		menu.addItem((item) =>
 			item
 				.setTitle(t("git.openChanges"))
@@ -327,11 +320,7 @@ export function populatePaletteResultMenu({
 			});
 		}
 		menu.addSeparator();
-		addCopyPathSubmenu(
-			menu,
-			getCopyablePaths(app, result),
-			(path) => void copyPathToClipboard(path),
-		);
+		addCopyPathSubmenu(menu, [getCopyablePaths(app, result)]);
 		return;
 	}
 
@@ -368,7 +357,7 @@ export function populatePaletteResultMenu({
 			openInTerminal: () => openTerminal(absolutePath, isFolder),
 		});
 	}
-	addCopyPathSubmenu(menu, paths, (path) => void copyPathToClipboard(path));
+	addCopyPathSubmenu(menu, [paths]);
 	menu.addSeparator();
 	addFileMoveMenuItem(menu, plugin, [result], onNoteActionDone);
 	addBulkRenameMenuItem(menu, plugin, [result], onNoteActionDone);

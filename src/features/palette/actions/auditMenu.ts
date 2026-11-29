@@ -17,12 +17,7 @@ import type {
 	PaletteResult,
 	AuditKind,
 } from "src/core/results";
-import {
-	addCopyPathListMenuItems,
-	addCopyPathMenuItems,
-	copyPathListToClipboard,
-	copyPathToClipboard,
-} from "src/ui/pathClipboard";
+import { addCopyPathMenuItems } from "src/ui/pathClipboard";
 import { ICONS } from "src/core/icons";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import { countLabel } from "src/core/countLabel";
@@ -65,19 +60,11 @@ export function populateAuditMenu(options: AuditMenuOptions): void {
 				.onClick(() => void activate("primary", first)),
 		);
 		if (first.kind === "broken-links") addLinkedNoteItems(options, first);
-		addCopyPathMenuItems(
-			menu,
-			getCopyablePaths(app, first),
-			(path) => void copyPathToClipboard(path),
-		);
-	} else {
-		addSelectionHeader(menu, results.length);
-		addCopyPathListMenuItems(
-			menu,
-			results.map((result) => getCopyablePaths(app, result)),
-			(values) => void copyPathListToClipboard(values),
-		);
-	}
+	} else addSelectionHeader(menu, results.length);
+	addCopyPathMenuItems(
+		menu,
+		results.map((result) => getCopyablePaths(app, result)),
+	);
 	addMoveItems(options, first.kind);
 }
 

@@ -29,7 +29,7 @@ vi.mock("src/features/search/bookmark/BookmarkGroupModal", () => ({
 		this.open = vi.fn();
 	}),
 }));
-vi.mock("src/ui/pathClipboard", () => ({
+vi.mock("src/ui/copyOperations", () => ({
 	copyPathListToClipboard: vi.fn(async (values: string[]) => void hoisted.copied.push(values)),
 }));
 
