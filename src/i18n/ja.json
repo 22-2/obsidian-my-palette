@@ -403,6 +403,8 @@
 	"menu.editProperties": "プロパティを編集…",
 	"menu.addTags": "タグを追加…",
 	"menu.insertIntoMoc": "MOC の Relateds に挿入",
+	"menu.insertIntoCanvas": "キャンバスに挿入",
+	"canvas.notice.noCanvas": "ファイルを挿入するキャンバスを開いてください。",
 	"menu.addToBookmarks": "ブックマークに追加…",
 	"menu.renameBookmark": "ブックマークの名前を変更…",
 	"menu.moveToBookmarkGroup": "ブックマークのグループへ移動…",

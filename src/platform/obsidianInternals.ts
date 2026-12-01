@@ -5,6 +5,7 @@ import type {
 	MarkdownView,
 	Scope,
 	TAbstractFile,
+	TFile,
 } from "obsidian";
 
 /*
@@ -92,6 +93,27 @@ interface MarkdownViewInternals {
 	editMode?: {
 		highlightSearchMatches?: (ranges: EditorRange[]) => void;
 	};
+}
+
+/** キャンバス上の位置。キャンバス座標で、表示のズームや移動の影響を受けない。 */
+export interface CanvasPosition {
+	x: number;
+	y: number;
+}
+
+/** キャンバスのビューが持つ、ファイルのカードを置くための内部。 */
+export interface CanvasInternals {
+	/** いま画面の中央にあるキャンバス座標。 */
+	posCenter(): CanvasPosition;
+	/** `pos` を左上にしてファイルのカードを置く。置いたカードの大きさを返す。 */
+	createFileNode(options: { file: TFile; pos: CanvasPosition }): {
+		width: number;
+		height: number;
+	};
+}
+
+interface CanvasViewInternals {
+	canvas?: Partial<CanvasInternals>;
 }
 
 /**
@@ -209,6 +231,18 @@ export function getVaultFullPath(app: App, vaultPath: string): string | undefine
  */
 export function highlightEditorRanges(view: MarkdownView, ranges: EditorRange[]): void {
 	(view as unknown as MarkdownViewInternals).editMode?.highlightSearchMatches?.(ranges);
+}
+
+/**
+ * 中央の領域で最後に使ったタブがキャンバスなら、そのキャンバス。そうでなければ undefined。
+ * Why: 常駐のパレットはサイドバーにあり、アクティブなリーフではないので、`getMostRecentLeaf()` で
+ * 中央の領域の最後のタブを見る。内部の API が足りないときも、挿入できないものとして undefined を返す。
+ */
+export function getRecentCanvas(app: App): CanvasInternals | undefined {
+	const view = app.workspace.getMostRecentLeaf()?.view;
+	if (view?.getViewType() !== "canvas") return undefined;
+	const canvas = (view as unknown as CanvasViewInternals).canvas;
+	return canvas?.posCenter && canvas.createFileNode ? (canvas as CanvasInternals) : undefined;
 }
 
 /** スコープに登録されたハンドラー。組み込みのものを置き換えられるように。 */

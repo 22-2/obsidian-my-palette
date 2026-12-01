@@ -39,6 +39,10 @@ describe("アクセスキー", () => {
 		]);
 	});
 
+	it("キャンバスへの挿入は、MOC への挿入と同じ I", () => {
+		expect(keysOf("insert-into-canvas", "insert-into-moc")).toEqual(["I", "I"]);
+	});
+
 	it("ノートとファイルの削除は D で、ほかの操作と重ならない", () => {
 		expect(keysOf("delete-note", "delete-file")).toEqual(["D", "D"]);
 		const withD = Object.entries(ACCESS_KEYS)

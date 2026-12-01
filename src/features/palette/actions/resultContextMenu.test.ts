@@ -20,6 +20,9 @@ vi.mock("src/features/palette/actions/selectionHeader", () => ({
 vi.mock("src/features/palette/actions/bulkRenameMenu", () => ({
 	addBulkRenameMenuItem: vi.fn(),
 }));
+vi.mock("src/features/palette/actions/canvasInsertMenu", () => ({
+	addCanvasInsertMenuItem: vi.fn(),
+}));
 vi.mock("src/features/palette/actions/mergeMenu", () => ({
 	addMergeMenuItem: vi.fn(),
 }));
@@ -437,6 +440,39 @@ it("複数選択の「開く」は、選んだ結果をまとめて開く操作�
 	expect(f.options.openSelected).toHaveBeenCalledExactlyOnceWith(selectedItems);
 	// 1件ずつ開く操作は使わない。パレットを閉じるタイミングが、1件目で決まってしまうため。
 	expect(f.options.activate).not.toHaveBeenCalled();
+});
+
+it("キャンバスへの挿入は、MOC への挿入のすぐ後に出す。1件でも複数選択でも同じ", async () => {
+	await stubEditingHelpers();
+	const { addCanvasInsertMenuItem } =
+		await import("src/features/palette/actions/canvasInsertMenu");
+	vi.mocked(addCanvasInsertMenuItem).mockImplementation((_app, menu) =>
+		menu.addItem((item) => item.setTitle("キャンバスに挿入")),
+	);
+	const withCanvas = [
+		"移動…",
+		"名前を変更…",
+		"プロパティを編集…",
+		"タグを追加…",
+		"MOC の Relateds に挿入",
+		"キャンバスに挿入",
+		"ブックマークに追加…",
+	];
+
+	const single = fixture(false);
+	populatePaletteResultMenu(single.options);
+	expect(single.groups()[2]).toEqual(withCanvas);
+
+	const multiple = fixture(false);
+	populatePaletteResultMenu({
+		...multiple.options,
+		selectedItems: [
+			multiple.options.result,
+			{ ...multiple.options.result, id: "second", primary: "Second" },
+		],
+	});
+	expect(multiple.groups()[2]).toEqual(withCanvas);
+	vi.mocked(addCanvasInsertMenuItem).mockReset();
 });
 
 it("プラグインの結果は、外部アプリと設定のあとに区切ってパスのコピーを出す", async () => {

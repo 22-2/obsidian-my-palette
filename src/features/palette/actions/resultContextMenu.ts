@@ -10,6 +10,7 @@ import {
 import { isAuditResult, populateAuditMenu } from "src/features/palette/actions/auditMenu";
 import { addBookmarkMenuItems } from "src/features/palette/actions/bookmarkMenu";
 import { addBulkRenameMenuItem } from "src/features/palette/actions/bulkRenameMenu";
+import { addCanvasInsertMenuItem } from "src/features/palette/actions/canvasInsertMenu";
 import { addFileDeleteMenuItem } from "src/features/palette/actions/fileDeleteMenu";
 import { addPropertyEditMenuItem } from "src/features/palette/actions/propertyEditMenu";
 import { addSelectionHeader } from "src/features/palette/actions/selectionHeader";
@@ -221,6 +222,7 @@ export function populatePaletteResultMenu({
 		addPropertyEditMenuItem(menu, plugin, selectedItems, onNoteActionSelected);
 		addTagInsertionMenuItems(menu, plugin, selectedItems, onNoteActionDone);
 		addMocInsertionMenuItems(menu, plugin, selectedItems, onNoteActionSelected, getMocContext);
+		addCanvasInsertMenuItem(app, menu, selectedItems, onNoteActionSelected);
 		addBookmarkMenuItems({
 			menu,
 			plugin,
@@ -373,6 +375,7 @@ export function populatePaletteResultMenu({
 	// Why: MOC への挿入は複数のノートを書き換えるので、移動やコピーなど書き換えない操作の後に置く。
 	// 両方のパレットの外枠で、そうなるようにする。
 	addMocInsertionMenuItem(menu, plugin, result, onNoteActionSelected, getMocContext);
+	addCanvasInsertMenuItem(app, menu, [result], onNoteActionSelected);
 	// Why: 検索のブックマークの選択にはパスがないので、この1結果のメニューに届く。
 	// ブックマークの操作は、選んだすべてのブックマークに引き続き働く。
 	addBookmarkMenuItems({

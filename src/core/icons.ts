@@ -39,6 +39,7 @@ export const ICONS = {
 	editProperties: "text-cursor-input",
 	addTags: "tags",
 	insertIntoMoc: "list-plus",
+	insertIntoCanvas: "layout-dashboard",
 	mutualLinks: "arrow-left-right",
 	regex: "regex",
 	matchCase: "case-sensitive",

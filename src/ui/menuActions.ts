@@ -95,6 +95,11 @@ export const MENU_ACTIONS = {
 		icon: ICONS.insertIntoMoc,
 		id: "insert-into-moc",
 	},
+	insertIntoCanvas: {
+		title: t("menu.insertIntoCanvas"),
+		icon: ICONS.insertIntoCanvas,
+		id: "insert-into-canvas",
+	},
 
 	addToBookmarks: {
 		title: t("menu.addToBookmarks"),
@@ -231,6 +236,7 @@ export const ACCESS_KEYS: Readonly<Record<string, string>> = {
 	"edit-properties": "P",
 	"edit-property": "P",
 	"insert-into-moc": "I",
+	"insert-into-canvas": "I",
 	"add-tags": "T",
 	"delete-note": "D",
 	"delete-file": "D",
