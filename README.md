@@ -27,7 +27,7 @@ Another Quick Switcher、標準の Quick Switcher、Quick Switcher++、Omnisearc
 - **Vault のファイル検索**: alias、frontmatter の `keywords`、frontmatter とインラインのタグに対応し、並び順を細かく設定できます。
 - **Everything 1.5a 検索**: Vault 外のファイルも検索でき、Markdown は Obsidian で、それ以外は OS の関連付けアプリで開きます。
 - **コマンド・ブックマーク・リンク・バックリンク・Smart Connections の検索**を同じウィンドウで行えます。
-- **複数選択**: ファイルマネージャーと同じ操作で選び、選択したノートへまとめてパスのコピー、タグ追加、MOC リンク挿入ができます。
+- **複数選択**: ファイルマネージャーと同じ操作で選び、選択したファイルをまとめて開く、パスのコピー、タグ追加、MOC リンク挿入ができます。
 - **3つの表示面**: モーダルの Palette、右サイドバーの Sidebar palette、センタータブでソートできる Table palette。
 - **Vault audit**: 孤立ファイル・壊れたリンク・空ファイル・空フォルダーを1つのモードで一覧にし、Table palette では種類ごとの列で表示します。ゴミ箱や別のフォルダーへの移動もでき、Obsidian CLI からも使えます。
 - **Obsidian-excluded files は必要なときだけ**: Obsidian の「Excluded files」で除外されたファイル（Obsidian-excluded files）は普段は出さず、`Include Obsidian-excluded files` オプション（オプションメニュー、`Ctrl+O`）をオンにしたときだけ検索対象にできます。
@@ -138,6 +138,8 @@ Everything のクエリは変換せず、そのまま Everything 独自の構文
 選択操作は、パレット、Tag insert selector、MOC insert selector、MOC remove selector で共通です。クリック、`Ctrl` / `Shift`+クリック、矢印キーで選びます。
 
 モーダルのパレットのメニューから selector（`Add tags…`、`Move to…`、`Rename…`）やプロパティの編集を開いたとき、パレットは裏に残ります。`Esc` でキャンセルするとパレットの元の画面に戻り、操作を実行したあとで閉じます。
+
+複数選択した行を右クリックして `開く` を選ぶと、選んだファイルをそれぞれ新しいタブで開きます。最後に開いたタブが前面に残ります。
 
 ### タグの追加
 

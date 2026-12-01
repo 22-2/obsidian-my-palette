@@ -129,6 +129,7 @@ function fixture(popout: boolean) {
 		result,
 		selectedItems: [result],
 		activate: vi.fn(),
+		openSelected: vi.fn(),
 		openInBackground: vi.fn(),
 		openInMainWindow: popout ? openInMainWindow : undefined,
 		applySearchHistory: vi.fn(),
@@ -408,7 +409,7 @@ it("ファイルの結果のメニューは、開く・外へ渡す・編集・�
 	]);
 });
 
-it("複数選択のメニューも、コピー・編集・危険な操作の順にグループを分ける", async () => {
+it("複数選択のメニューも、開く・コピー・編集・危険な操作の順にグループを分ける", async () => {
 	await stubEditingHelpers();
 	const f = fixture(false);
 	populatePaletteResultMenu({
@@ -416,7 +417,26 @@ it("複数選択のメニューも、コピー・編集・危険な操作の順�
 		selectedItems: [f.options.result, { ...f.options.result, id: "second", primary: "Second" }],
 	});
 
-	expect(f.groups()).toEqual([["パスをコピー"], EDITING_GROUP, ["マージ…", "ノートを削除"]]);
+	expect(f.groups()).toEqual([
+		["開く"],
+		["パスをコピー"],
+		EDITING_GROUP,
+		["マージ…", "ノートを削除"],
+	]);
+});
+
+it("複数選択の「開く」は、選んだ結果をまとめて開く操作に渡す", () => {
+	const f = fixture(false);
+	const selectedItems = [
+		f.options.result,
+		{ ...f.options.result, id: "second", primary: "Second" },
+	];
+	populatePaletteResultMenu({ ...f.options, selectedItems });
+
+	f.actions.get("開く")!();
+	expect(f.options.openSelected).toHaveBeenCalledExactlyOnceWith(selectedItems);
+	// 1件ずつ開く操作は使わない。パレットを閉じるタイミングが、1件目で決まってしまうため。
+	expect(f.options.activate).not.toHaveBeenCalled();
 });
 
 it("プラグインの結果は、外部アプリと設定のあとに区切ってパスのコピーを出す", async () => {

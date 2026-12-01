@@ -322,6 +322,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			isHome: this.modeEntries && this.session.current.route.kind === "home",
 			selectedItems: this.getSelectedItems(),
 			activate: (action, selected) => this.activatePaletteResult(action, selected),
+			openSelected: (selected) => this.openAllInTabs(selected),
 			openInBackground: (selected) => this.openResultInBackground(selected),
 			applySearchHistory: (history) => this.applySearchHistory(history),
 			onNoteActionSelected: () => this.close(),
@@ -530,6 +531,12 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			if (this.activeMenu === menu) this.activeMenu = undefined;
 		});
 		return menu;
+	}
+
+	/** 選んだ結果を、それぞれ新しいタブで開く。パレットを閉じてフォーカスを移すのは、最後の1件だけ。 */
+	private async openAllInTabs(results: readonly PaletteResult[]): Promise<void> {
+		for (const [index, result] of results.entries())
+			await this.activatePaletteResult("alternate", result, index === results.length - 1);
 	}
 
 	private async openResultInBackground(result: PaletteResult): Promise<void> {

@@ -798,6 +798,11 @@ export class PaletteView extends ItemView {
 		await executePaletteResult(this.plugin, result, action, execution);
 	}
 
+	/** 選んだ結果を、それぞれ新しいタブで開く。最後に開いたタブが前面に残る。 */
+	private async openAllInTabs(results: readonly PaletteResult[]): Promise<void> {
+		for (const result of results) await this.execute(result, "alternate");
+	}
+
 	private async openInBackground(result: PaletteResult): Promise<void> {
 		if (!this.session || result.mode === "search-history" || result.mode === "mode-entry") {
 			if (result.mode === "search-history") this.applySearchHistory(result);
@@ -848,6 +853,7 @@ export class PaletteView extends ItemView {
 			selectedItems,
 			isHome: this.session?.current.route.kind === "home" && !this.tableView,
 			activate: (action, selected) => this.execute(selected, action),
+			openSelected: (selected) => this.openAllInTabs(selected),
 			openInBackground: (selected) => this.openInBackground(selected),
 			// Why: メニューを開いた時点で所有するドキュメントを比べる。同じビューをウィンドウ間で移すと、
 			// 使えるナビゲーションの操作がすぐに更新されるようにするため。

@@ -53,6 +53,8 @@ interface PaletteResultMenuOptions {
 	result: PaletteResult;
 	selectedItems: PaletteResult[];
 	activate: (action: ActionKind, result: PaletteResult) => void | Promise<void>;
+	/** 複数選択の「開く」。選んだ結果を、それぞれ新しいタブで開く。 */
+	openSelected: (results: PaletteResult[]) => void | Promise<void>;
 	openInBackground: (result: PaletteResult) => void | Promise<void>;
 	openInMainWindow?: (result: PaletteResult) => void | Promise<void>;
 	applySearchHistory: (result: Extract<PaletteResult, { mode: "search-history" }>) => void;
@@ -86,6 +88,7 @@ export function populatePaletteResultMenu({
 	result,
 	selectedItems,
 	activate,
+	openSelected,
 	openInBackground,
 	openInMainWindow,
 	applySearchHistory,
@@ -207,6 +210,10 @@ export function populatePaletteResultMenu({
 		// 選んだすべてのパスやノートに働く操作を出す。
 		// グループは、単一の結果のメニューと同じ並び(コピー、編集、危険な操作)にする。
 		addSelectionHeader(menu, selectedItems.length);
+		// Why: 単一の結果のメニューと同じく、開く操作を最初のグループに置く。
+		// 複数を同時に置き換えるタブはないので、選んだものを新しいタブで開く。
+		addMenuAction(menu, MENU_ACTIONS.open, () => void openSelected(selectedItems));
+		menu.addSeparator();
 		addCopyPathSubmenu(menu, selectedPaths);
 		menu.addSeparator();
 		addFileMoveMenuItem(menu, plugin, selectedItems, onNoteActionDone);
