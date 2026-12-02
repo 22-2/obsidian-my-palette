@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
+import type { GitCommitResult } from "src/core/results";
 import { GitProvider } from "src/features/git/GitProvider";
-import { listCommits, type GitCommit } from "src/features/git/gitClient";
+import { listChanges, listCommits, type GitCommit } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
 
 vi.mock("src/features/git/gitRepository", () => ({ repositoryRoot: vi.fn() }));
@@ -76,5 +77,24 @@ describe("GitProvider", () => {
 		await provider.search({ mode: "git", query: "" });
 		await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
 		await expect(provider.search({ mode: "git", query: "" })).rejects.toThrow("broken");
+	});
+
+	it("reads the changed files of a commit only once", async () => {
+		vi.mocked(listChanges).mockResolvedValue([{ status: "M", path: "note.md" }]);
+		const provider = new GitProvider({} as App);
+		const gitCommit: GitCommitResult = {
+			id: "git:a",
+			mode: "git",
+			kind: "commit",
+			primary: "first",
+			secondary: "",
+			icon: "git-commit-horizontal",
+			hash: "a".repeat(40),
+			parents: [],
+		};
+		await provider.search({ mode: "git", query: "", gitCommit });
+		const results = await provider.search({ mode: "git", query: "note", gitCommit });
+		expect(results.map((result) => result.primary)).toEqual(["note.md"]);
+		expect(listChanges).toHaveBeenCalledTimes(1);
 	});
 });

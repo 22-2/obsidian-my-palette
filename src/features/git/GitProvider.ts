@@ -2,15 +2,24 @@ import type { App } from "obsidian";
 import type { PaletteProvider, PaletteSearchRequest } from "src/core/PaletteProvider";
 import type { GitCommitResult, GitFileResult } from "src/core/results";
 import { searchFuzzyQuery } from "src/core/fuzzyQuery";
-import { listChanges, listCommits, type GitCommit } from "src/features/git/gitClient";
+import {
+	listChanges,
+	listCommits,
+	type GitChange,
+	type GitCommit,
+} from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
 
 /** 読み込んでからこの時間内の履歴は、入力のたびに読み直さない。 */
 const HISTORY_FRESH_MS = 2_000;
+/** 変更ファイルを覚えておくコミットの数。 */
+const CHANGES_CACHE_SIZE = 20;
 
 export class GitProvider implements PaletteProvider<GitCommitResult | GitFileResult> {
 	private history?: { root: string; commits: GitCommit[]; loadedAt: number };
 	private reloading = false;
+	/** コミットの変更ファイルは後から変わらないので、読み直さない。 */
+	private readonly changes = new Map<string, GitChange[]>();
 	private readonly listeners = new Set<() => void>();
 
 	constructor(private readonly app: App) {}
@@ -27,7 +36,7 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 	}: PaletteSearchRequest): Promise<(GitCommitResult | GitFileResult)[]> {
 		const root = await repositoryRoot(this.app);
 		if (gitCommit) {
-			const changes = await listChanges(root, gitCommit, signal);
+			const changes = await this.changesOf(root, gitCommit, signal);
 			return searchFuzzyQuery(query, changes, [
 				(change) => change.path,
 				(change) => change.oldPath ?? "",
@@ -100,6 +109,22 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 			.finally(() => {
 				this.reloading = false;
 			});
+	}
+
+	private async changesOf(
+		root: string,
+		commit: Pick<GitCommit, "hash" | "parents">,
+		signal?: AbortSignal,
+	): Promise<GitChange[]> {
+		const key = `${root}\0${commit.hash}\0${commit.parents[0] ?? ""}`;
+		const cached = this.changes.get(key);
+		if (cached) return cached;
+		const changes = await listChanges(root, commit, signal);
+		this.changes.set(key, changes);
+		const oldest = this.changes.keys().next().value;
+		if (this.changes.size > CHANGES_CACHE_SIZE && oldest !== undefined)
+			this.changes.delete(oldest);
+		return changes;
 	}
 
 	private notify(): void {
