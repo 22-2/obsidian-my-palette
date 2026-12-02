@@ -22,6 +22,7 @@ import {
 	parseDirectModeEntry,
 } from "src/core/modes";
 import type { GitCommitResult, ModeEntryResult } from "src/core/results";
+import type { PaletteProvider } from "src/core/PaletteProvider";
 import { t } from "src/i18n";
 import { ICONS } from "src/core/icons";
 import {
@@ -129,6 +130,8 @@ export class PaletteSearchSession {
 	private readonly onStateChange?: (state: PaletteSearchState) => void;
 	private state: PaletteSearchState;
 	private readonly stopReadinessUpdates: () => void;
+	/** 今のモードのプロバイダーの購読。結果が裏で変わったら、古い行を残したまま検索し直す。 */
+	private watched?: { provider: PaletteProvider; stop: () => void };
 	private readonly sortingByMode = new Map<PaletteSortMode, PaletteSort>();
 	private unsortedResults: PaletteResult[] = [];
 
@@ -333,28 +336,29 @@ export class PaletteSearchSession {
 		if (this.disposed || generation !== this.generation) return [];
 
 		this.controller = new AbortController();
+		const provider =
+			this.route.kind === "other" ? undefined : this.plugin.providers[parsed.mode];
+		this.watchProvider(provider);
 		try {
-			const providerResults =
-				this.route.kind === "other"
-					? []
-					: await this.plugin.providers[parsed.mode].search({
-							mode: parsed.mode,
-							query: parsed.query,
-							signal: this.controller.signal,
-							everythingScope: this.scopeOf(parsed),
-							includeIgnored,
-							sourceFile: this.sourceFile,
-							sourceFiles: this.sourceFiles,
-							gitCommit:
-								this.route.kind === "mode" && this.route.page?.kind === "git-commit"
-									? this.route.page.commit
-									: undefined,
-							bookmarkGroup:
-								this.route.kind === "mode" &&
-								this.route.page?.kind === "bookmark-group"
-									? this.route.page.path
-									: undefined,
-						});
+			const providerResults = !provider
+				? []
+				: await provider.search({
+						mode: parsed.mode,
+						query: parsed.query,
+						signal: this.controller.signal,
+						everythingScope: this.scopeOf(parsed),
+						includeIgnored,
+						sourceFile: this.sourceFile,
+						sourceFiles: this.sourceFiles,
+						gitCommit:
+							this.route.kind === "mode" && this.route.page?.kind === "git-commit"
+								? this.route.page.commit
+								: undefined,
+						bookmarkGroup:
+							this.route.kind === "mode" && this.route.page?.kind === "bookmark-group"
+								? this.route.page.path
+								: undefined,
+					});
 			if (this.disposed || generation !== this.generation) return [];
 			this.unsortedResults = [...this.modeEntries(input), ...providerResults];
 			let results = pinnedBookmarksFirst(
@@ -441,6 +445,18 @@ export class PaletteSearchSession {
 		this.generation += 1;
 		this.controller?.abort();
 		this.stopReadinessUpdates();
+		this.watchProvider(undefined);
+	}
+
+	private watchProvider(provider: PaletteProvider | undefined): void {
+		if (this.watched?.provider === provider) return;
+		this.watched?.stop();
+		this.watched = undefined;
+		if (!provider?.subscribe) return;
+		const stop = provider.subscribe(() => {
+			if (!this.disposed) void this.search(this.state.input, { keepResults: true });
+		});
+		this.watched = { provider, stop };
 	}
 
 	private parse(input: string, ignoredScope = this.state.ignoredScope): ParsedInput {

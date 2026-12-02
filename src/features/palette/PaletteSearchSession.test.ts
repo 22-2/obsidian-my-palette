@@ -158,6 +158,35 @@ describe("PaletteSearchSession 検索ライフサイクル", () => {
 		expect(session.returnFromPage()).toBeUndefined();
 		session.dispose();
 	});
+
+	it("プロバイダーが変化を知らせたら、古い行を残したまま検索し直す", async () => {
+		const { plugin } = await host();
+		const listeners = new Set<() => void>();
+		const first = { id: "git:a", mode: "git", primary: "古い" };
+		const second = { id: "git:b", mode: "git", primary: "新しい" };
+		const search = vi.fn().mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
+		plugin.providers.git = {
+			search,
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => listeners.delete(listener);
+			},
+		};
+		const states: unknown[][] = [];
+		const session = new PaletteSearchSession(plugin, {
+			onStateChange: (state) => states.push(state.results),
+		});
+		session.enterMode("git");
+		await session.search("");
+		expect(listeners.size).toBe(1);
+		states.length = 0;
+
+		for (const listener of listeners) listener();
+		await vi.waitFor(() => expect(session.current.results).toEqual([second]));
+		expect(states[0]).toEqual([first]);
+		session.dispose();
+		expect(listeners.size).toBe(0);
+	});
 	it("ブックマークのグループへ入り、位置のパスをプロバイダーに渡して戻る", async () => {
 		const { plugin, recordSearch } = await host();
 		const search = vi.fn().mockResolvedValue([]);
