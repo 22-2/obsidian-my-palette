@@ -15,7 +15,7 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 		signal,
 		gitCommit,
 	}: PaletteSearchRequest): Promise<(GitCommitResult | GitFileResult)[]> {
-		const root = await repositoryRoot(this.app, signal);
+		const root = await repositoryRoot(this.app);
 		if (gitCommit) {
 			const changes = await listChanges(root, gitCommit, signal);
 			return searchFuzzyQuery(query, changes, [
