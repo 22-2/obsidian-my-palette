@@ -1,39 +1,80 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
 import { GitProvider } from "src/features/git/GitProvider";
-import { listCommits } from "src/features/git/gitClient";
+import { listCommits, type GitCommit } from "src/features/git/gitClient";
+import { repositoryRoot } from "src/features/git/gitRepository";
 
-vi.mock("src/features/git/gitRepository", () => ({
-	repositoryRoot: vi.fn().mockResolvedValue("root"),
-}));
+vi.mock("src/features/git/gitRepository", () => ({ repositoryRoot: vi.fn() }));
 vi.mock("src/features/git/gitClient", () => ({ listCommits: vi.fn(), listChanges: vi.fn() }));
+
+beforeEach(() => {
+	vi.mocked(repositoryRoot).mockResolvedValue("root");
+});
 
 afterEach(() => {
 	vi.useRealTimers();
 	vi.resetAllMocks();
 });
 
+function commit(hash: string, subject: string): GitCommit {
+	return { hash: hash.repeat(40), parents: [], date: "2026-11-20", author: "Test", subject };
+}
+
 describe("GitProvider", () => {
-	it("reuses recent history while typing and reloads it after expiration", async () => {
-		vi.useFakeTimers();
-		const commits = [
-			{
-				hash: "a".repeat(40),
-				parents: [],
-				date: "2026-11-20",
-				author: "Test",
-				subject: "first",
-			},
-		];
-		vi.mocked(listCommits)
-			.mockResolvedValueOnce(commits)
-			.mockResolvedValueOnce([{ ...commits[0], hash: "b".repeat(40), subject: "second" }]);
+	it("reuses recent history while typing without reloading it", async () => {
+		vi.mocked(listCommits).mockResolvedValueOnce([commit("a", "first")]);
 		const provider = new GitProvider({} as App);
 		expect((await provider.search({ mode: "git", query: "" }))[0].primary).toBe("first");
 		expect((await provider.search({ mode: "git", query: "first" }))[0].primary).toBe("first");
 		expect(listCommits).toHaveBeenCalledTimes(1);
+	});
+
+	it("answers from stale history and notifies once the reloaded history differs", async () => {
+		vi.useFakeTimers();
+		vi.mocked(listCommits)
+			.mockResolvedValueOnce([commit("a", "first")])
+			.mockResolvedValueOnce([commit("b", "second"), commit("a", "first")]);
+		const provider = new GitProvider({} as App);
+		const listener = vi.fn();
+		provider.subscribe(listener);
+		await provider.search({ mode: "git", query: "" });
 		vi.advanceTimersByTime(2_000);
-		expect((await provider.search({ mode: "git", query: "" }))[0].primary).toBe("second");
+
+		const stale = await provider.search({ mode: "git", query: "" });
+		expect(stale.map((result) => result.primary)).toEqual(["first"]);
+		await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+		const fresh = await provider.search({ mode: "git", query: "" });
+		expect(fresh.map((result) => result.primary)).toEqual(["second", "first"]);
 		expect(listCommits).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not notify when the reloaded history is unchanged", async () => {
+		vi.useFakeTimers();
+		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
+		const provider = new GitProvider({} as App);
+		const listener = vi.fn();
+		provider.subscribe(listener);
+		await provider.search({ mode: "git", query: "" });
+		vi.advanceTimersByTime(2_000);
+		await provider.search({ mode: "git", query: "" });
+		await vi.waitFor(() => expect(listCommits).toHaveBeenCalledTimes(2));
+		await Promise.resolve();
+		expect(listener).not.toHaveBeenCalled();
+	});
+
+	it("drops the history when reloading fails so the next search reports the error", async () => {
+		vi.useFakeTimers();
+		vi.mocked(listCommits)
+			.mockResolvedValueOnce([commit("a", "first")])
+			.mockRejectedValueOnce(new Error("broken"))
+			.mockRejectedValueOnce(new Error("broken"));
+		const provider = new GitProvider({} as App);
+		const listener = vi.fn();
+		provider.subscribe(listener);
+		await provider.search({ mode: "git", query: "" });
+		vi.advanceTimersByTime(2_000);
+		await provider.search({ mode: "git", query: "" });
+		await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+		await expect(provider.search({ mode: "git", query: "" })).rejects.toThrow("broken");
 	});
 });

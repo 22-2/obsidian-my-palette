@@ -5,10 +5,20 @@ import { searchFuzzyQuery } from "src/core/fuzzyQuery";
 import { listChanges, listCommits, type GitCommit } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
 
+/** 読み込んでからこの時間内の履歴は、入力のたびに読み直さない。 */
+const HISTORY_FRESH_MS = 2_000;
+
 export class GitProvider implements PaletteProvider<GitCommitResult | GitFileResult> {
-	private cachedCommits?: { root: string; commits: GitCommit[]; expiresAt: number };
+	private history?: { root: string; commits: GitCommit[]; loadedAt: number };
+	private reloading = false;
+	private readonly listeners = new Set<() => void>();
 
 	constructor(private readonly app: App) {}
+
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	}
 
 	async search({
 		query,
@@ -33,15 +43,7 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 				change,
 			}));
 		}
-		let commits =
-			this.cachedCommits?.root === root && Date.now() < this.cachedCommits.expiresAt
-				? this.cachedCommits.commits
-				: undefined;
-		if (!commits) {
-			commits = await listCommits(root, signal);
-			if (!signal?.aborted)
-				this.cachedCommits = { root, commits, expiresAt: Date.now() + 2_000 };
-		}
+		const commits = await this.commitsOf(root, signal);
 		const matched = new Set(
 			searchFuzzyQuery(query, commits, [
 				(commit) => commit.hash,
@@ -63,4 +65,49 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 				parents: commit.parents,
 			}));
 	}
+
+	/**
+	 * Why: Windows では git の起動だけで数十ミリ秒かかり、待つあいだ一覧が空になる。読み込み済みの
+	 * 履歴はすぐ返し、古くなっていれば裏で読み直して、変わったときだけ購読者に知らせる。
+	 */
+	private async commitsOf(root: string, signal?: AbortSignal): Promise<GitCommit[]> {
+		const history = this.history;
+		if (history?.root !== root) {
+			const commits = await listCommits(root, signal);
+			this.history = { root, commits, loadedAt: Date.now() };
+			return commits;
+		}
+		if (Date.now() - history.loadedAt >= HISTORY_FRESH_MS) this.reload(root);
+		return history.commits;
+	}
+
+	private reload(root: string): void {
+		if (this.reloading) return;
+		this.reloading = true;
+		listCommits(root)
+			.then(
+				(commits) => {
+					const previous = this.history?.commits;
+					this.history = { root, commits, loadedAt: Date.now() };
+					if (!previous || !sameCommits(previous, commits)) this.notify();
+				},
+				() => {
+					// 読み直せなければ履歴を捨てる。次の検索が読み込みからやり直し、失敗を表示する。
+					this.history = undefined;
+					this.notify();
+				},
+			)
+			.finally(() => {
+				this.reloading = false;
+			});
+	}
+
+	private notify(): void {
+		for (const listener of this.listeners) listener();
+	}
+}
+
+/** コミットは中身が変わらないので、並びが同じなら同じ履歴とみなす。 */
+function sameCommits(a: readonly GitCommit[], b: readonly GitCommit[]): boolean {
+	return a.length === b.length && a.every((commit, index) => commit.hash === b[index].hash);
 }
