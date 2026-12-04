@@ -102,6 +102,13 @@ function gitOpenActions(
 	const open: GitMenuAction[] = [];
 	const add = (target: GitMenuAction[], title: string, icon: string, action: () => void) =>
 		target.push({ title, icon, run: action });
+	add(open, t("git.fileHistory"), "history", () => {
+		onDone?.();
+		run(async () => {
+			const { openFileHistory } = await import("src/features/git/gitFileHistory");
+			await openFileHistory(plugin, result);
+		});
+	});
 	if (hasSource)
 		add(open, t("git.diff"), "git-compare", () =>
 			run(async () => {

@@ -205,6 +205,7 @@ describe("変更ファイルのメニュー", () => {
 		populateGitFileMenu(menu, plugin, [file("a.md")], vi.fn());
 		expect(titles).toEqual([
 			"この時点の内容を開く",
+			"このファイルの履歴を表示",
 			"変更差分を表示",
 			"一時ファイルとして復元",
 			"GitHubで開く",

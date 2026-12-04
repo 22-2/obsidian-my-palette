@@ -62,6 +62,46 @@ export async function listCommits(root: string, signal?: AbortSignal): Promise<G
 	return commits;
 }
 
+/** 指定した版から遡り、名前変更前のパスも含めて各変更を返す。 */
+export async function listFileHistory(
+	root: string,
+	hash: string,
+	path: string,
+): Promise<{ commit: GitCommit; change: GitChange }[]> {
+	validateHash(hash);
+	if (!path || path.includes("\0")) throw new Error("ファイルパスが正しくありません。");
+	const output = await git(root, [
+		"--literal-pathspecs",
+		"log",
+		"--follow",
+		"--name-status",
+		"-z",
+		"-M",
+		"--format=%H%x00%P%x00%aI%x00%an%x00%s",
+		hash,
+		"--",
+		path,
+	]);
+	const fields = output.toString("utf8").split("\0");
+	const history: { commit: GitCommit; change: GitChange }[] = [];
+	for (let i = 0; i + 6 < fields.length;) {
+		const [id, parents, date, author, subject, rawStatus, first] = fields.slice(i, i + 7);
+		if (!HASH.test(id) || !first) break;
+		const status = rawStatus.replace(/^\n/, "");
+		i += 7;
+		const renamed = status.startsWith("R") || status.startsWith("C");
+		const changedPath = renamed ? fields[i++] : first;
+		if (!changedPath) break;
+		history.push({
+			commit: { hash: id, parents: parents ? parents.split(" ") : [], date, author, subject },
+			change: renamed
+				? { status, path: changedPath, oldPath: first }
+				: { status, path: first },
+		});
+	}
+	return history;
+}
+
 export async function listChanges(
 	root: string,
 	commit: Pick<GitCommit, "hash" | "parents">,

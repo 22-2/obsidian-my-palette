@@ -152,6 +152,7 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	await file.click({ button: "right" });
 	await expect(menuItems(page)).toHaveText([
 		t("git.openDeleted"),
+		t("git.fileHistory"),
 		t("git.diff"),
 		t("git.restoreCopy"),
 		t("git.openGithub"),
@@ -213,6 +214,22 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	await expect
 		.poll(() => obsidian.evaluateApp(() => navigator.clipboard.readText()))
 		.toBe(deletedHash);
+	await page
+		.locator(".mod-root .workspace-tab-header.is-active")
+		.last()
+		.click({ button: "right" });
+	await menuItems(page)
+		.filter({ hasText: t("git.fileHistory") })
+		.click();
+	const history = page.locator(".my-palette-suggest-modal").last();
+	await expect(history.locator(".suggestion-item")).toHaveCount(2);
+	await expect(history.locator(".suggestion-item")).toContainText(["削除しました", "追加"]);
+	await history.locator(".prompt-input").fill("追加");
+	await expect(history.locator(".suggestion-item")).toHaveCount(1);
+	await history.locator(".suggestion-item").first().click({ button: "right" });
+	await expect(menuItems(page).filter({ hasText: t("git.diff") })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Escape");
 	await page
 		.locator(".mod-root .workspace-tab-header.is-active")
 		.last()
