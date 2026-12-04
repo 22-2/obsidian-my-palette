@@ -67,21 +67,26 @@ export async function listFileHistory(
 	root: string,
 	hash: string,
 	path: string,
+	signal?: AbortSignal,
 ): Promise<{ commit: GitCommit; change: GitChange }[]> {
 	validateHash(hash);
 	if (!path || path.includes("\0")) throw new Error("ファイルパスが正しくありません。");
-	const output = await git(root, [
-		"--literal-pathspecs",
-		"log",
-		"--follow",
-		"--name-status",
-		"-z",
-		"-M",
-		"--format=%H%x00%P%x00%aI%x00%an%x00%s",
-		hash,
-		"--",
-		path,
-	]);
+	const output = await git(
+		root,
+		[
+			"--literal-pathspecs",
+			"log",
+			"--follow",
+			"--name-status",
+			"-z",
+			"-M",
+			"--format=%H%x00%P%x00%aI%x00%an%x00%s",
+			hash,
+			"--",
+			path,
+		],
+		signal,
+	);
 	const fields = output.toString("utf8").split("\0");
 	const history: { commit: GitCommit; change: GitChange }[] = [];
 	for (let i = 0; i + 6 < fields.length;) {

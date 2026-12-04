@@ -106,7 +106,7 @@ function gitOpenActions(
 		onDone?.();
 		run(async () => {
 			const { openFileHistory } = await import("src/features/git/gitFileHistory");
-			await openFileHistory(plugin, result);
+			openFileHistory(plugin, result);
 		});
 	});
 	if (hasSource)
