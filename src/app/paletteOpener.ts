@@ -53,7 +53,7 @@ export class PaletteOpener {
 			this.activeModal.focusSearchInput();
 			return;
 		}
-		const existingInput = document.querySelector<HTMLInputElement>(
+		const existingInput = activeDocument.querySelector<HTMLInputElement>(
 			".my-palette-suggest-modal .prompt-input",
 		);
 		if (existingInput) {

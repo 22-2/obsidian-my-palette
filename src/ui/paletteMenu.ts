@@ -292,7 +292,7 @@ export class PaletteMenu {
 		this.teardown();
 		if (this.items.length === 0) return;
 
-		const doc = options.doc ?? this.parentEl?.ownerDocument ?? document;
+		const doc = options.doc ?? this.parentEl?.ownerDocument ?? this.dom.ownerDocument;
 		const win = doc.defaultView ?? window;
 		this.openDoc = doc;
 		this.restoreFocusTo = doc.activeElement as HTMLElement | null;

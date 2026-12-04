@@ -658,6 +658,15 @@ describe("パレットメニューのフォーカスと配置", () => {
 		expect(popout.document.querySelector(".menu")).not.toBeNull();
 		expect(document.querySelector(".menu")).toBeNull();
 	});
+
+	it("親要素があれば、そのウィンドウにメニューを開く", () => {
+		const { menu } = sample();
+		const popout = new Window();
+		menu.setParentElement(popout.document.body as unknown as HTMLElement);
+		menu.showAtPosition({ x: 0, y: 0 });
+		expect(popout.document.querySelector(".menu")).not.toBeNull();
+		expect(document.querySelector(".menu")).toBeNull();
+	});
 });
 
 describe("場所メニュー", () => {

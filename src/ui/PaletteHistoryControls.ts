@@ -242,7 +242,11 @@ export class PaletteHistoryControls {
 		const rect = button.getBoundingClientRect();
 		this.showOptionsMenu(
 			markKeyboardMenuEvent(
-				new MouseEvent("click", { clientX: rect.left, clientY: rect.bottom }),
+				new MouseEvent("click", {
+					clientX: rect.left,
+					clientY: rect.bottom,
+					view: button.ownerDocument.defaultView,
+				}),
 			),
 		);
 	}
@@ -370,7 +374,11 @@ export class PaletteHistoryControls {
 		const rect = this.options.inputEl.getBoundingClientRect();
 		this.showSortMenu(
 			markKeyboardMenuEvent(
-				new MouseEvent("click", { clientX: rect.left, clientY: rect.bottom }),
+				new MouseEvent("click", {
+					clientX: rect.left,
+					clientY: rect.bottom,
+					view: this.options.inputEl.ownerDocument.defaultView,
+				}),
 			),
 			keys,
 		);
@@ -471,17 +479,20 @@ export class PaletteHistoryControls {
 
 	private registerEvents(): void {
 		const { inputEl, hostEl } = this.options;
+		const doc = hostEl.ownerDocument;
+		const win = doc.defaultView;
+		if (!win) return;
 		this.listen(inputEl, "input", () => this.update());
 		this.listen(inputEl, "focus", () => this.updateHotkeyHint());
 		this.listen(inputEl, "keydown", (event) => this.handleKeyDown(event), true);
 		this.listen(
-			window,
+			win,
 			"keydown",
 			(event) => {
 				if (
 					event.key !== "Escape" ||
 					!this.suggest.isOpen ||
-					!(event.target instanceof Node) ||
+					!(event.target instanceof win.Node) ||
 					!hostEl.contains(event.target)
 				)
 					return;
@@ -491,10 +502,10 @@ export class PaletteHistoryControls {
 			},
 			true,
 		);
-		this.listen(document, "mousedown", (event) => {
+		this.listen(doc, "mousedown", (event) => {
 			const target = event.target;
 			if (
-				!(target instanceof Node) ||
+				!(target instanceof win.Node) ||
 				!this.suggest.isOpen ||
 				this.suggest.contains(target) ||
 				target === inputEl ||
