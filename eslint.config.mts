@@ -133,6 +133,8 @@ export default defineConfig(
 			"obsidianmd/prefer-create-el": "off",
 			"obsidianmd/prefer-instanceof": "off",
 			"obsidianmd/no-global-this": "off",
+			// Vitest の単一ウィンドウ用 DOM を扱うヘルパーで、Obsidian の activeDocument は存在しない。
+			"obsidianmd/prefer-active-doc": "off",
 		},
 	},
 	{
