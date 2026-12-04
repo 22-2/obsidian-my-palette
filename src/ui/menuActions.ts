@@ -1,4 +1,4 @@
-import type { IconName } from "obsidian";
+import type { IconName, Menu, MenuItem } from "obsidian";
 import { ICONS } from "src/core/icons";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import { t } from "src/i18n";
@@ -267,13 +267,18 @@ export function addMenuAction(menu: PaletteMenu, action: MenuAction, onClick: ()
 }
 
 /** サブメニューを開く項目を1つ加え、そのサブメニューを返す。操作は返されたサブメニューへ加える。 */
-export function addSubmenuAction(menu: PaletteMenu, action: MenuAction): PaletteMenu {
-	let submenu: PaletteMenu | undefined;
+export function addSubmenuAction(menu: PaletteMenu, action: MenuAction): PaletteMenu;
+export function addSubmenuAction(menu: Menu, action: MenuAction): Menu;
+export function addSubmenuAction(menu: PaletteMenu | Menu, action: MenuAction): PaletteMenu | Menu;
+export function addSubmenuAction(menu: PaletteMenu | Menu, action: MenuAction): PaletteMenu | Menu {
+	let submenu: PaletteMenu | Menu | undefined;
 	menu.addItem((item) => {
-		submenu = withAction(item, action).setSubmenu();
+		// Obsidian の MenuItem.setSubmenu は公開型に含まれないが、実行時に利用できる。
+		if ("setSubmenu" in item) submenu = withAction(item, action).setSubmenu();
+		else submenu = (withAction(item, action) as MenuItem & { setSubmenu(): Menu }).setSubmenu();
 	});
 	// addItem はその場で build を呼ぶので、ここで必ず入っている。
-	return submenu as PaletteMenu;
+	return submenu as PaletteMenu | Menu;
 }
 
 export interface OpenMenuHandlers {

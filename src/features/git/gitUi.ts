@@ -5,7 +5,7 @@ import type { GitFileResult } from "src/core/results";
 import { getVaultRootPath } from "src/features/ignored-notes/ignoredPaths";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import { addFoldedCopyEntries, copyEntries, type CopyOperation } from "src/ui/copyOperations";
-import { MENU_ACTIONS, withAction } from "src/ui/menuActions";
+import { MENU_ACTIONS } from "src/ui/menuActions";
 import {
 	contentReference,
 	git,
@@ -232,7 +232,20 @@ export function populateGitFileMenu(
 				.setIcon("file-text")
 				.onClick(() => activate(single)),
 		);
-		for (const action of gitOpenActions(plugin, single, onDone))
+	}
+	addGitFileActions(menu, plugin, results, onDone);
+}
+
+function addGitFileActions(
+	menu: PaletteMenu | Menu,
+	plugin: MyPalettePlugin,
+	results: readonly GitFileResult[],
+	onDone?: () => void,
+	hasSource = true,
+): void {
+	const single = results.length === 1 ? results[0] : undefined;
+	if (single) {
+		for (const action of gitOpenActions(plugin, single, onDone, hasSource))
 			menu.addItem((item) =>
 				item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
 			);
@@ -245,7 +258,7 @@ export function populateGitFileMenu(
 	);
 }
 
-/** Obsidian のタブメニューには、サブメニューを使わず同じ操作を並べる。 */
+/** Obsidian のタブメニューでも、一覧と同じ操作とコピーの分類を使う。 */
 export function populateGitVersionPaneMenu(
 	menu: Menu,
 	plugin: MyPalettePlugin,
@@ -253,12 +266,7 @@ export function populateGitVersionPaneMenu(
 	hasSource: boolean,
 ): void {
 	menu.addSeparator();
-	for (const action of gitOpenActions(plugin, result, undefined, hasSource))
-		menu.addItem((item) =>
-			item.setTitle(action.title).setIcon(action.icon).onClick(action.run),
-		);
-	for (const { action, run } of copyEntries(gitCopyOperations(plugin.app), [result]))
-		menu.addItem((item) => withAction(item, action).onClick(run));
+	addGitFileActions(menu, plugin, [result], undefined, hasSource);
 }
 
 export function registerGitProtocol(plugin: MyPalettePlugin): void {

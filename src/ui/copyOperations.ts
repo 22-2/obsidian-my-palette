@@ -1,4 +1,4 @@
-import { Notice } from "obsidian";
+import { Notice, type Menu } from "obsidian";
 import { addSubmenuAction, MENU_ACTIONS, withAction, type MenuAction } from "src/ui/menuActions";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import { logger } from "src/core/logger";
@@ -53,7 +53,7 @@ export function copyEntries<T>(
 }
 
 /** 項目をそのまま並べる。区切り線は引かないので、呼び出し側が、ほかの操作とのグループを決める。 */
-export function addCopyEntries(menu: PaletteMenu, entries: readonly CopyEntry[]): void {
+export function addCopyEntries(menu: PaletteMenu | Menu, entries: readonly CopyEntry[]): void {
 	for (const { action, run } of entries)
 		menu.addItem((item) => withAction(item, action).onClick(run));
 }
@@ -63,7 +63,7 @@ export function addCopyEntries(menu: PaletteMenu, entries: readonly CopyEntry[])
  * 既定のサブメニューは「パスをコピー」。パス以外もコピーするメニューは、自分の項目を渡す。
  */
 export function addFoldedCopyEntries(
-	menu: PaletteMenu,
+	menu: PaletteMenu | Menu,
 	entries: readonly CopyEntry[],
 	submenu: MenuAction = MENU_ACTIONS.copyPath,
 ): void {

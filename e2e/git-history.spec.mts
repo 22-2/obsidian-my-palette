@@ -203,6 +203,10 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	await expect(menuItems(page).filter({ hasText: t("git.restoreCopy") })).toBeVisible();
 	await expect(menuItems(page).filter({ hasText: t("git.diff") })).toBeVisible();
 	await menuItems(page)
+		.filter({ hasText: t("menu.copy") })
+		.hover();
+	await expect(menuItems(page).filter({ hasText: t("git.copyHash") })).toBeVisible();
+	await menuItems(page)
 		.filter({ hasText: t("git.copyHash") })
 		.click();
 	const deletedHash = git("rev-parse", "HEAD").toString().trim();

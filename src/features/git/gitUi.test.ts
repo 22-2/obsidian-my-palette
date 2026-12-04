@@ -1,8 +1,12 @@
-import type { App } from "obsidian";
+import type { App, Menu } from "obsidian";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type MyPalettePlugin from "src/main";
 import type { GitFileResult } from "src/core/results";
-import { gitCopyOperations, populateGitFileMenu } from "src/features/git/gitUi";
+import {
+	gitCopyOperations,
+	populateGitFileMenu,
+	populateGitVersionPaneMenu,
+} from "src/features/git/gitUi";
 import { copyEntries } from "src/ui/copyOperations";
 import { recordingMenu, SEPARATOR } from "src/ui/testing/recordingMenu";
 
@@ -177,6 +181,25 @@ describe("変更ファイルのコピー", () => {
 });
 
 describe("変更ファイルのメニュー", () => {
+	it("タブのメニューも一覧と同じ操作とコピーのサブメニューを使う", async () => {
+		const list = recordingMenu();
+		const pane = recordingMenu();
+		const target = file("a.md");
+		populateGitFileMenu(list.menu, plugin, [target], vi.fn());
+		populateGitVersionPaneMenu(pane.menu as unknown as Menu, plugin, target, true);
+		expect(pane.titles).toEqual([SEPARATOR, ...list.titles.slice(1)]);
+		expect(pane.submenus.get("コピー")).toEqual(list.submenus.get("コピー"));
+		pane.clicks.get("コミットハッシュをコピー")!();
+		await settle();
+		expect(written).toEqual([HASH]);
+	});
+
+	it("変更元の情報がないタブでは差分を出さず、コピーは使える", () => {
+		const { menu, titles, submenus } = recordingMenu();
+		populateGitVersionPaneMenu(menu as unknown as Menu, plugin, file("a.md"), false);
+		expect(titles).not.toContain("変更差分を表示");
+		expect(submenus.get("コピー")).toContain("コミットハッシュをコピー");
+	});
 	it("1件なら、開く操作を出し、区切り線のあとにコピーをサブメニューへ畳む", () => {
 		const { menu, titles, submenus } = recordingMenu();
 		populateGitFileMenu(menu, plugin, [file("a.md")], vi.fn());
