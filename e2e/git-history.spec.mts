@@ -248,6 +248,59 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	expect(readFileSync(restored, "utf8")).toBe("昔の本文\n");
 });
 
+test("previews file history without closing the list or losing input focus", async ({
+	obsidian,
+}) => {
+	await obsidian.createNote("履歴.md", "過去の本文\n");
+	const root = await obsidian.evaluateApp(() =>
+		(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+	);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: root, windowsHide: true });
+	git("init");
+	git("config", "user.name", "Tester");
+	git("config", "user.email", "test@example.com");
+	git("add", "--", "履歴.md");
+	git("commit", "-m", "保存");
+	const hash = git("rev-parse", "HEAD").toString().trim();
+	const page = await openHomeWith(obsidian, "git ");
+	const palette = page.locator(".my-palette-suggest-modal").first();
+	await palette.locator(".suggestion-item").filter({ hasText: "保存" }).dblclick();
+	await palette
+		.locator(".suggestion-item")
+		.filter({ hasText: "履歴.md" })
+		.click({ button: "right" });
+	await menuItems(page)
+		.filter({ hasText: t("git.fileHistory") })
+		.click();
+	const history = page.locator(".my-palette-suggest-modal").last();
+	await expect(history.locator(".suggestion-item")).toHaveCount(1);
+	await history.locator(".prompt-input").press("ArrowRight");
+	await expect
+		.poll(() =>
+			obsidian.evaluateApp(() =>
+				app.workspace
+					.getLeavesOfType("my-palette-git-version")
+					.filter((leaf) => leaf.view.getState().preview === true)
+					.map((leaf) => leaf.view.getState().hash),
+			),
+		)
+		.toEqual([hash]);
+	await expect(page.locator(".my-palette-git-version .cm-content")).toContainText("過去の本文");
+	await expect(history.locator(".prompt-input")).toBeFocused();
+	await history.locator(".prompt-input").press("ArrowRight");
+	await expect
+		.poll(() =>
+			obsidian.evaluateApp(
+				() =>
+					app.workspace
+						.getLeavesOfType("my-palette-git-version")
+						.filter((leaf) => leaf.view.getState().preview === true).length,
+			),
+		)
+		.toBe(1);
+	await expect(history).toBeVisible();
+});
+
 test("restores an editable copy without overwriting the current file", async ({ obsidian }) => {
 	await obsidian.createNote("folder/復元.md", "以前の本文\n");
 	const root = await obsidian.evaluateApp(() =>

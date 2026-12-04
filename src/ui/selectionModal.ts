@@ -134,8 +134,17 @@ export function openSelectionModal<T extends string | SelectionItem>(
 	app: App,
 	onChoose: (item: T) => void | Promise<void>,
 	onContextMenu?: (item: T, event: MouseEvent, close: () => void) => void,
+	onPreview?: (item: T) => void | Promise<void>,
 ): void {
 	class CallbackSelectionModal extends SelectionModal<T> {
+		protected override handlesSuggestionPreview(): boolean {
+			return onPreview !== undefined;
+		}
+
+		protected override async onSuggestionPreview(item: T): Promise<void> {
+			await onPreview?.(item);
+		}
+
 		protected override handlesSuggestionContextMenu(): boolean {
 			return onContextMenu !== undefined;
 		}

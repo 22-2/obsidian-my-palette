@@ -73,5 +73,6 @@ export async function openFileHistory(
 			);
 			showMenuAtEvent(menu, event);
 		},
+		(row) => openGitFile(plugin.app, row.file, true),
 	);
 }
