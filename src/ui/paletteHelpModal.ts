@@ -40,6 +40,21 @@ export class PaletteHelpModal extends Modal {
 			row.createSpan({ cls: "my-palette-help-modal__name", text: name });
 			row.createSpan({ cls: "my-palette-help-modal__description", text: description });
 		}
+		if (this.modes.git.enabled) {
+			const git = this.contentEl.createDiv("my-palette-help-modal__section");
+			git.createEl("h3", { text: t("help.gitSearch") });
+			for (const [syntax, description] of [
+				["message:", t("help.gitSearch.message")],
+				["author:", t("help.gitSearch.author")],
+				["commit:", t("help.gitSearch.commit")],
+				["after: / before:", t("help.gitSearch.date")],
+				["file:", t("help.gitSearch.file")],
+			]) {
+				const row = git.createDiv("my-palette-help-modal__row");
+				row.createEl("code", { text: syntax });
+				row.createSpan({ cls: "my-palette-help-modal__description", text: description });
+			}
+		}
 
 		const actions = this.contentEl.createDiv("my-palette-help-modal__section");
 		actions.createEl("h3", { text: t("help.actions") });
