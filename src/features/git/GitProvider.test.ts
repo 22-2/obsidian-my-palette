@@ -2,11 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
 import type { GitCommitResult } from "src/core/results";
 import { GitProvider } from "src/features/git/GitProvider";
-import { listChanges, listCommits, type GitCommit } from "src/features/git/gitClient";
+import {
+	listChanges,
+	listCommits,
+	listCommitsForPath,
+	type GitCommit,
+} from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
 
 vi.mock("src/features/git/gitRepository", () => ({ repositoryRoot: vi.fn() }));
-vi.mock("src/features/git/gitClient", () => ({ listCommits: vi.fn(), listChanges: vi.fn() }));
+vi.mock("src/features/git/gitClient", () => ({
+	listCommits: vi.fn(),
+	listChanges: vi.fn(),
+	listCommitsForPath: vi.fn(),
+}));
 
 beforeEach(() => {
 	vi.mocked(repositoryRoot).mockResolvedValue("root");
@@ -22,6 +31,50 @@ function commit(hash: string, subject: string): GitCommit {
 }
 
 describe("GitProvider", () => {
+	it("中断されたファイル検索はキャッシュしない", async () => {
+		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
+		let finish!: (value: Set<string>) => void;
+		vi.mocked(listCommitsForPath)
+			.mockReturnValueOnce(
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+			)
+			.mockResolvedValueOnce(new Set(["a".repeat(40)]));
+		const provider = new GitProvider({} as App);
+		const controller = new AbortController();
+		const pending = provider.search({
+			mode: "git",
+			query: "file:note",
+			signal: controller.signal,
+		});
+		await vi.waitFor(() => expect(listCommitsForPath).toHaveBeenCalledOnce());
+		controller.abort();
+		finish(new Set());
+		await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+		expect(
+			(await provider.search({ mode: "git", query: "file:note" })).map(
+				(item) => item.primary,
+			),
+		).toEqual(["first"]);
+		expect(listCommitsForPath).toHaveBeenCalledTimes(2);
+	});
+	it("file 条件の結果を再利用し、ほかの条件と組み合わせる", async () => {
+		vi.mocked(listCommits).mockResolvedValue([commit("a", "first"), commit("b", "second")]);
+		vi.mocked(listCommitsForPath).mockResolvedValue(new Set(["b".repeat(40)]));
+		const provider = new GitProvider({} as App);
+		expect(
+			(await provider.search({ mode: "git", query: "file:note message:second" })).map(
+				(item) => item.primary,
+			),
+		).toEqual(["second"]);
+		expect(
+			(await provider.search({ mode: "git", query: "!file:note" })).map(
+				(item) => item.primary,
+			),
+		).toEqual(["first"]);
+		expect(listCommitsForPath).toHaveBeenCalledTimes(1);
+	});
 	it("reuses recent history while typing without reloading it", async () => {
 		vi.mocked(listCommits).mockResolvedValueOnce([commit("a", "first")]);
 		const provider = new GitProvider({} as App);

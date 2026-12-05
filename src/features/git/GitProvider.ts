@@ -5,10 +5,12 @@ import { searchFuzzyQuery } from "src/core/fuzzyQuery";
 import {
 	listChanges,
 	listCommits,
+	listCommitsForPath,
 	type GitChange,
 	type GitCommit,
 } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
+import { filterGitCommits, gitFilePatterns } from "src/features/git/gitSearch";
 
 /** 読み込んでからこの時間内の履歴は、入力のたびに読み直さない。 */
 const HISTORY_FRESH_MS = 2_000;
@@ -20,6 +22,7 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 	private reloading = false;
 	/** コミットの変更ファイルは後から変わらないので、読み直さない。 */
 	private readonly changes = new Map<string, GitChange[]>();
+	private readonly fileSearches = new Map<string, ReadonlySet<string>>();
 	private readonly listeners = new Set<() => void>();
 
 	constructor(private readonly app: App) {}
@@ -53,26 +56,33 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 			}));
 		}
 		const commits = await this.commitsOf(root, signal);
-		const matched = new Set(
-			searchFuzzyQuery(query, commits, [
-				(commit) => commit.hash,
-				(commit) => commit.subject,
-				(commit) => commit.author,
-				(commit) => commit.date,
-			]).map(({ obj }) => obj.hash),
-		);
-		return commits
-			.filter((commit) => matched.has(commit.hash))
-			.map((commit) => ({
-				id: `git:${commit.hash}`,
-				mode: "git",
-				kind: "commit",
-				primary: commit.subject,
-				secondary: `${commit.hash.slice(0, 8)} · ${commit.date.slice(0, 10)} · ${commit.author}`,
-				icon: "git-commit-horizontal",
-				hash: commit.hash,
-				parents: commit.parents,
-			}));
+		const patterns = gitFilePatterns(query);
+		const files = new Map<string, ReadonlySet<string>>();
+		for (const pattern of patterns) {
+			const key = `${root}\0${pattern}`;
+			let matches = this.fileSearches.get(key);
+			if (!matches) {
+				matches = await listCommitsForPath(root, pattern, signal);
+				if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+				if (this.history?.root === root && this.history.commits === commits) {
+					this.fileSearches.set(key, matches);
+					const oldest = this.fileSearches.keys().next().value;
+					if (this.fileSearches.size > 20 && oldest !== undefined)
+						this.fileSearches.delete(oldest);
+				}
+			}
+			files.set(pattern, matches);
+		}
+		return filterGitCommits(query, commits, files).map((commit) => ({
+			id: `git:${commit.hash}`,
+			mode: "git",
+			kind: "commit",
+			primary: commit.subject,
+			secondary: `${commit.hash.slice(0, 8)} · ${commit.date.slice(0, 10)} · ${commit.author}`,
+			icon: "git-commit-horizontal",
+			hash: commit.hash,
+			parents: commit.parents,
+		}));
 	}
 
 	/**
@@ -98,7 +108,10 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 				(commits) => {
 					const previous = this.history?.commits;
 					this.history = { root, commits, loadedAt: Date.now() };
-					if (!previous || !sameCommits(previous, commits)) this.notify();
+					if (!previous || !sameCommits(previous, commits)) {
+						this.fileSearches.clear();
+						this.notify();
+					}
 				},
 				() => {
 					// 読み直せなければ履歴を捨てる。次の検索が読み込みからやり直し、失敗を表示する。

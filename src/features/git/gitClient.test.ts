@@ -8,6 +8,7 @@ import {
 	githubFileUri,
 	listChanges,
 	listCommits,
+	listCommitsForPath,
 	listFileHistory,
 	obsidianGitUri,
 	readVersion,
@@ -82,6 +83,12 @@ describe("Git history", () => {
 		const commits = await listCommits(root);
 		expect(commits.map((commit) => commit.subject)).toEqual(["削除", "移動", "追加"]);
 		const [deleted, moved, added] = commits;
+		expect(await listCommitsForPath(root, "新しい名前.md")).toEqual(
+			new Set([deleted.hash, moved.hash]),
+		);
+		expect(await listCommitsForPath(root, "*.md")).toEqual(
+			new Set(commits.map((commit) => commit.hash)),
+		);
 		const history = await listFileHistory(root, deleted.hash, "新しい名前.md");
 		expect(
 			history.map(({ commit, change }) => [commit.subject, change.path, change.oldPath]),

@@ -14,6 +14,57 @@ import {
 
 test.use({ vaultOptions: pluginVaultOptions() });
 
+test("filters commits by Git fields and combines file conditions", async ({ obsidian }) => {
+	const root = await obsidian.evaluateApp(() =>
+		(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+	);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: root, windowsHide: true });
+	git("init");
+	git("config", "user.name", "Alice");
+	git("config", "user.email", "test@example.com");
+	await obsidian.createNote("alpha.md", "first");
+	git("add", "--", "alpha.md");
+	execFileSync("git", ["commit", "-m", "修正 メニュー"], {
+		cwd: root,
+		windowsHide: true,
+		env: {
+			...process.env,
+			GIT_AUTHOR_DATE: "2026-01-15T12:00:00+09:00",
+			GIT_COMMITTER_DATE: "2026-01-15T12:00:00+09:00",
+		},
+	});
+	const first = git("rev-parse", "HEAD").toString().trim();
+	git("config", "user.name", "Bob");
+	await obsidian.createNote("beta.md", "second");
+	git("add", "--", "beta.md");
+	execFileSync("git", ["commit", "-m", "追加 ノート"], {
+		cwd: root,
+		windowsHide: true,
+		env: {
+			...process.env,
+			GIT_AUTHOR_DATE: "2026-02-15T12:00:00+09:00",
+			GIT_COMMITTER_DATE: "2026-02-15T12:00:00+09:00",
+		},
+	});
+	const page = await openHomeWith(obsidian, "git ");
+	const palette = page.locator(".my-palette-suggest-modal").first();
+	const input = palette.locator(".prompt-input");
+	const entries = palette.locator(".suggestion-item");
+	await expect(entries).toHaveCount(2);
+	for (const [query, expected] of [
+		['message:"修正 メニュー" author:Alice', "修正 メニュー"],
+		[`commit:${first.slice(0, 8)}`, "修正 メニュー"],
+		["after:2026-02-15 before:2026-02-15", "追加 ノート"],
+		["file:alpha", "修正 メニュー"],
+		["file:*.md !author:Alice", "追加 ノート"],
+		["<file:alpha | author:Bob> !message:修正", "追加 ノート"],
+	] as const) {
+		await input.fill(query);
+		await expect(entries).toHaveCount(1);
+		await expect(entries.first()).toContainText(expected);
+	}
+});
+
 for (const surface of ["modal", "sidebar", "table"] as const) {
 	test(`${surface} middle-click opens deleted Git files in a read-only background tab`, async ({
 		obsidian,
