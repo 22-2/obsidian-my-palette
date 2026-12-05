@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterGitCommits } from "src/features/git/gitSearch";
+import { filterGitCommits, gitCommitMatches } from "src/features/git/gitSearch";
 import type { GitCommit } from "src/features/git/gitClient";
 
 const commits: GitCommit[] = [
@@ -66,6 +66,31 @@ describe("Git の検索構文", () => {
 		expect(find("<change:笑った file:a.md> | author:Bob")).toEqual(["abc123", "def456"]);
 		expect(find("!<change:笑った file:a.md>")).toEqual(["def456", "fed789"]);
 		expect(find("change:笑った !file:a.md")).toEqual([]);
+	});
+	it("一致した OR の枝の肯定 change のファイルだけを返す", () => {
+		const paths = new Map([
+			[
+				"change\0one",
+				new Map([
+					["abc123", new Set(["a.md", "b.md"])],
+					["def456", new Set(["b.md"])],
+				]),
+			],
+			["change\0two", new Map([["abc123", new Set(["b.md", "c.md"])]])],
+			["file\0md", new Map([["abc123", new Set(["a.md", "b.md", "c.md"])]])],
+		]);
+		const matches = (query: string) =>
+			gitCommitMatches(query, commits, paths).map(({ commit, matchedPaths }) => [
+				commit.hash,
+				matchedPaths,
+			]);
+		expect(matches("change:one change:two file:md")).toEqual([["abc123", ["b.md"]]]);
+		expect(matches("<change:one file:md> | author:Bob")).toEqual([
+			["abc123", ["a.md", "b.md"]],
+			["def456", undefined],
+		]);
+		expect(matches("!change:one")).toEqual([["fed789", undefined]]);
+		expect(matches("change:one change:two")).toEqual([["abc123", ["a.md", "b.md", "c.md"]]]);
 	});
 	it("表示上の作者日付を両端を含めて比較する", () => {
 		expect(subjects("after:2026-01-01 before:2026-01-31")).toEqual(["fix menu", "add fix"]);

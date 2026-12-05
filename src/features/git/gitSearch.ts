@@ -121,6 +121,7 @@ function matchesWithChanges(
 	files: ReadonlyMap<string, ReadonlySet<string>>,
 	paths: GitPathMatches,
 	branchCache: WeakMap<QueryNode, QueryNode[][]>,
+	hitPaths?: Set<string>,
 	negative = false,
 ): boolean | undefined {
 	const alternatives: boolean[] = [];
@@ -142,6 +143,7 @@ function matchesWithChanges(
 					files,
 					paths,
 					branchCache,
+					undefined,
 					true,
 				);
 				if (value !== undefined) {
@@ -167,9 +169,35 @@ function matchesWithChanges(
 			const all = [...changePaths, ...filePaths];
 			valid = [...all[0]].some((path) => all.every((set) => set.has(path)));
 		}
+		if (valid && hitPaths && changePaths.length) {
+			if (filePaths.length) {
+				const all = [...changePaths, ...filePaths];
+				for (const path of all[0])
+					if (all.every((set) => set.has(path))) hitPaths.add(path);
+			} else {
+				for (const set of changePaths) for (const path of set) hitPaths.add(path);
+			}
+		}
 		alternatives.push(valid);
 	}
 	return alternatives.length ? alternatives.some(Boolean) : undefined;
+}
+
+/** 条件を満たす枝の肯定の change: に限って、根拠となるファイルも返す。 */
+export function gitCommitMatches(
+	query: string,
+	commits: readonly GitCommit[],
+	paths: GitPathMatches,
+): { commit: GitCommit; matchedPaths?: string[] }[] {
+	const node = parseSearchQuery(query);
+	if (!node) return commits.map((commit) => ({ commit }));
+	const branchCache = new WeakMap<QueryNode, QueryNode[][]>();
+	return commits.flatMap((commit) => {
+		const hitPaths = new Set<string>();
+		if (matchesWithChanges(node, commit, new Map(), paths, branchCache, hitPaths) === false)
+			return [];
+		return [{ commit, ...(hitPaths.size ? { matchedPaths: [...hitPaths] } : {}) }];
+	});
 }
 
 export function filterGitCommits(
