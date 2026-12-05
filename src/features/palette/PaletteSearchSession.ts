@@ -56,7 +56,7 @@ export type PaletteRoute =
 	| { kind: "mode"; modeId: PaletteModeId; page?: PalettePage };
 
 export type PalettePage =
-	| { kind: "git-commit"; commit: GitCommitResult }
+	| { kind: "git-commit"; commit: GitCommitResult; showAll?: boolean }
 	/**
 	 * ブックマークのツリービューで入ったグループ。`path` は最上位からのインデックス、`titles` は表示用。
 	 * Why: 位置で辿れば同名のグループを区別できる。タイトルは入力欄の表示にだけ使う。
@@ -217,6 +217,18 @@ export class PaletteSearchSession {
 		this.state = { ...this.state, input: "", route: this.route };
 	}
 
+	/** 一致したファイルとコミットの全ファイルを切り替える。 */
+	setGitShowAll(showAll: boolean): void {
+		if (
+			this.route.kind !== "mode" ||
+			this.route.page?.kind !== "git-commit" ||
+			!this.route.page.commit.matchedPaths?.length
+		)
+			return;
+		this.route = { ...this.route, page: { ...this.route.page, showAll } };
+		this.state = { ...this.state, route: this.route };
+	}
+
 	/** 一段前の入力と行の位置を返す。検索自体はホストが再開する。 */
 	returnFromPage(): PaletteNavigationFrame | undefined {
 		const previous = this.navigation.pop();
@@ -353,6 +365,10 @@ export class PaletteSearchSession {
 						gitCommit:
 							this.route.kind === "mode" && this.route.page?.kind === "git-commit"
 								? this.route.page.commit
+								: undefined,
+						gitShowAll:
+							this.route.kind === "mode" && this.route.page?.kind === "git-commit"
+								? this.route.page.showAll
 								: undefined,
 						bookmarkGroup:
 							this.route.kind === "mode" && this.route.page?.kind === "bookmark-group"
@@ -572,7 +588,14 @@ export interface PaletteRouteChrome {
 export function palettePageFooter(route: PaletteRoute): string | undefined {
 	if (route.kind !== "mode" || route.page?.kind !== "git-commit") return undefined;
 	const { commit } = route.page;
-	return t("git.files.footer", { hash: commit.hash.slice(0, 8), subject: commit.primary });
+	const footer = t(
+		commit.matchedPaths?.length && !route.page.showAll
+			? "git.files.matchedFooter"
+			: "git.files.footer",
+		{ hash: commit.hash.slice(0, 8), subject: commit.primary },
+	);
+	if (!commit.matchedPaths?.length) return footer;
+	return `${footer} · ${t(route.page.showAll ? "git.files.showingAll" : "git.files.showingMatches")}`;
 }
 
 /** モーダルと常駐のワークスペースビューが共有する、入力欄の装飾。 */

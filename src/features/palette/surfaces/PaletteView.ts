@@ -35,6 +35,7 @@ import { normalizeSavedNavigation } from "src/features/palette/paletteNavigation
 import { openPaletteResultInBackground } from "src/features/palette/backgroundResultActions";
 import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
+import { addGitMatchViewAction } from "src/features/palette/actions/gitMatchView";
 import { renderSelectionItem } from "src/ui/selectionModal";
 import { SuggestionPanel, type SuggestionPanelResults } from "src/ui/suggestionPanel";
 import type { ActionKind } from "src/features/palette/resultActions";
@@ -684,7 +685,15 @@ export class PaletteView extends ItemView {
 			openSettings: () => this.plugin.openSettings(),
 			focusInput: () => this.panel?.focusSearchInput(),
 			getSwitches: () => this.panel?.switchList ?? [],
-			populateActions: (menu) => this.populateBookmarkActions(menu),
+			populateActions: (menu) => {
+				this.populateBookmarkActions(menu);
+				if (this.session)
+					addGitMatchViewAction(
+						menu,
+						this.session,
+						() => void this.session?.search(this.session.input),
+					);
+			},
 			getChoices: () => this.choices(),
 			showHighlightOption: false,
 			showFileSearchOptions: true,

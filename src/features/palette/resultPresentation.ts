@@ -49,6 +49,26 @@ export function toPaletteSelectionItem(
 	result: PaletteResult,
 	options: PaletteResultPresentationOptions,
 ): SelectionItem {
+	if (result.mode === "git" && result.kind === "commit" && result.matchedPaths?.length) {
+		const paths = result.matchedPaths;
+		const names = paths.map((path) => path.split("/").at(-1) ?? path);
+		const visible = paths
+			.slice(0, 2)
+			.map((path, index) =>
+				names.indexOf(names[index]) === names.lastIndexOf(names[index])
+					? names[index]
+					: path,
+			);
+		if (paths.length > visible.length)
+			visible.push(t("git.files.moreMatches", { count: paths.length - visible.length }));
+		return {
+			label: result.primary,
+			description: result.secondary,
+			icon: result.icon,
+			tags: visible,
+			tagsTitle: paths.join("\n"),
+		};
+	}
 	if (result.mode === "git" && result.kind === "file")
 		return {
 			label: result.primary,

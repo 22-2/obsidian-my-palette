@@ -95,6 +95,8 @@ export interface GitCommitResult extends BaseResult {
 	kind: "commit";
 	hash: string;
 	parents: string[];
+	/** このコミットの、肯定の change: 条件に一致したファイル。条件に一致しないOR分岐では省く。 */
+	matchedPaths?: string[];
 }
 
 export interface GitFileResult extends BaseResult {

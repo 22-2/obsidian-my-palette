@@ -34,6 +34,7 @@ import {
 import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
 import { populatePaletteResultMenu } from "src/features/palette/actions/resultContextMenu";
+import { addGitMatchViewAction } from "src/features/palette/actions/gitMatchView";
 import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import type { PaletteRestoreState } from "src/features/palette/restoreState";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
@@ -185,7 +186,10 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			focusInput: () => this.focusSearchInput(),
 			moveToSidebar: () => this.moveToSidebar(),
 			getSwitches: () => this.switches,
-			populateActions: (menu) => this.populateBookmarkActions(menu),
+			populateActions: (menu) => {
+				this.populateBookmarkActions(menu);
+				addGitMatchViewAction(menu, this.session, () => this.refreshSuggestions());
+			},
 			getChoices: () => this.choices(),
 			showHighlightOption: false,
 			showFileSearchOptions: true,

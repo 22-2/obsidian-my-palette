@@ -11,7 +11,12 @@ import {
 	type GitCommit,
 } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
-import { filterGitCommits, gitFilePatterns, gitPatterns } from "src/features/git/gitSearch";
+import {
+	filterGitCommits,
+	gitCommitMatches,
+	gitFilePatterns,
+	gitPatterns,
+} from "src/features/git/gitSearch";
 
 /** 読み込んでからこの時間内の履歴は、入力のたびに読み直さない。 */
 const HISTORY_FRESH_MS = 2_000;
@@ -38,14 +43,44 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 		query,
 		signal,
 		gitCommit,
+		gitShowAll,
 	}: PaletteSearchRequest): Promise<(GitCommitResult | GitFileResult)[]> {
 		const root = await repositoryRoot(this.app);
 		if (gitCommit) {
-			const changes = await this.changesOf(root, gitCommit, signal);
-			return searchFuzzyQuery(query, changes, [
-				(change) => change.path,
-				(change) => change.oldPath ?? "",
-			]).map(({ obj: change }) => ({
+			const matched =
+				!gitShowAll && gitCommit.matchedPaths?.length
+					? new Set(gitCommit.matchedPaths)
+					: undefined;
+			const firstChanges = await this.changesOf(root, gitCommit, signal);
+			let entries = firstChanges.map((change) => ({ change, commit: gitCommit }));
+			if (matched) {
+				entries = entries.filter(
+					({ change }) =>
+						matched.has(change.path) ||
+						Boolean(change.oldPath && matched.has(change.oldPath)),
+				);
+				// マージでは全親を検索しているため、一致が第二親以降にしかない場合も表示する。
+				for (const parent of gitCommit.parents.slice(1)) {
+					const commit = {
+						...gitCommit,
+						parents: [parent, ...gitCommit.parents.filter((item) => item !== parent)],
+					};
+					const more = await this.changesOf(root, commit, signal);
+					for (const change of more) {
+						if (
+							(!matched.has(change.path) &&
+								!(change.oldPath && matched.has(change.oldPath))) ||
+							entries.some((entry) => entry.change.path === change.path)
+						)
+							continue;
+						entries.push({ change, commit });
+					}
+				}
+			}
+			return searchFuzzyQuery(query, entries, [
+				(entry) => entry.change.path,
+				(entry) => entry.change.oldPath ?? "",
+			]).map(({ obj: { change, commit } }) => ({
 				id: `git-file:${gitCommit.hash}:${change.path}`,
 				mode: "git" as const,
 				kind: "file" as const,
@@ -53,7 +88,7 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 				primary: change.path.split("/").at(-1) ?? change.path,
 				secondary: change.oldPath ? `${change.oldPath} → ${change.path}` : change.path,
 				icon: "file",
-				commit: gitCommit,
+				commit,
 				change,
 			}));
 		}
@@ -92,7 +127,10 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 				}
 				paths.set(`${kind}\0${value}`, matches);
 			}
-			return this.commitResults(filterGitCommits(query, commits, files, paths));
+			return gitCommitMatches(query, commits, paths).map(({ commit, matchedPaths }) => ({
+				...this.commitResult(commit),
+				...(matchedPaths ? { matchedPaths } : {}),
+			}));
 		}
 		for (const pattern of patterns) {
 			const key = `${root}\0${pattern}`;
@@ -113,7 +151,11 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 	}
 
 	private commitResults(commits: readonly GitCommit[]): GitCommitResult[] {
-		return commits.map((commit) => ({
+		return commits.map((commit) => this.commitResult(commit));
+	}
+
+	private commitResult(commit: GitCommit): GitCommitResult {
+		return {
 			id: `git:${commit.hash}`,
 			mode: "git",
 			kind: "commit",
@@ -122,7 +164,7 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 			icon: "git-commit-horizontal",
 			hash: commit.hash,
 			parents: commit.parents,
-		}));
+		};
 	}
 
 	/**

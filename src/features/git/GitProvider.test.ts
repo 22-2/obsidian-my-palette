@@ -237,4 +237,33 @@ describe("GitProvider", () => {
 		expect(results.map((result) => result.primary)).toEqual(["note.md"]);
 		expect(listChanges).toHaveBeenCalledTimes(1);
 	});
+
+	it("一致ファイルを各親から表示し、全ファイルへの切り替えは第一親を使う", async () => {
+		vi.mocked(listChanges).mockImplementation(async (_root, commit) =>
+			commit.parents[0] === "first"
+				? [
+						{ status: "M", path: "other.md" },
+						{ status: "M", path: "first.md" },
+					]
+				: [{ status: "D", path: "second.md" }],
+		);
+		const provider = new GitProvider({} as App);
+		const gitCommit: GitCommitResult = {
+			id: "git:a",
+			mode: "git",
+			kind: "commit",
+			primary: "merge",
+			secondary: "",
+			icon: "git-commit-horizontal",
+			hash: "a".repeat(40),
+			parents: ["first", "second"],
+			matchedPaths: ["first.md", "second.md"],
+		};
+		const matched = await provider.search({ mode: "git", query: "", gitCommit });
+		expect(matched.map((result) => result.primary)).toEqual(["first.md", "second.md"]);
+		expect(matched[1]).toMatchObject({ commit: { parents: ["second", "first"] } });
+		const all = await provider.search({ mode: "git", query: "", gitCommit, gitShowAll: true });
+		expect(all.map((result) => result.primary)).toEqual(["other.md", "first.md"]);
+		expect(listChanges).toHaveBeenCalledTimes(2);
+	});
 });

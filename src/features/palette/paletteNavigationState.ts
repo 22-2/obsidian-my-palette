@@ -24,7 +24,12 @@ function isCommit(value: unknown): value is GitCommitResult {
 		value.parents.every(
 			(parent: unknown) =>
 				typeof parent === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(parent),
-		)
+		) &&
+		(value.matchedPaths === undefined ||
+			(Array.isArray(value.matchedPaths) &&
+				value.matchedPaths.every(
+					(path: unknown) => typeof path === "string" && path.length > 0,
+				)))
 	);
 }
 
@@ -49,7 +54,11 @@ function isRoute(value: unknown): value is PaletteRoute {
 	if (value.page === undefined) return true;
 	if (!isRecord(value.page)) return false;
 	if (value.modeId === "git")
-		return value.page.kind === "git-commit" && isCommit(value.page.commit);
+		return (
+			value.page.kind === "git-commit" &&
+			isCommit(value.page.commit) &&
+			(value.page.showAll === undefined || typeof value.page.showAll === "boolean")
+		);
 	return value.modeId === "bookmarks" && isGroupPage(value.page);
 }
 

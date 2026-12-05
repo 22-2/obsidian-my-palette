@@ -66,7 +66,70 @@ test("filters commits by Git fields and combines file conditions", async ({ obsi
 		await expect(entries).toHaveCount(1);
 		await expect(entries.first()).toContainText(expected);
 	}
+	await input.fill('change:"笑った (少し)"');
+	await expect(entries).toHaveCount(2);
+	await expect(entries.filter({ hasText: "追加 ノート" })).toContainText("beta.md");
+	await expect(entries.filter({ hasText: "修正 メニュー" })).toContainText("alpha.md");
+	await entries.filter({ hasText: "追加 ノート" }).dblclick();
+	await expect(entries).toHaveCount(1);
+	await expect(entries.first()).toContainText("beta.md");
+	await palette.locator(".my-palette-options-button").click();
+	await menuItems(page)
+		.filter({ hasText: t("git.files.showAll") })
+		.click();
+	await expect(entries).toHaveCount(2);
+	await expect(entries.filter({ hasText: "alpha.md" })).toBeVisible();
+	await palette.locator(".my-palette-options-button").click();
+	await menuItems(page)
+		.filter({ hasText: t("git.files.showMatches") })
+		.click();
+	await expect(entries).toHaveCount(1);
+	await expect(entries.first()).toContainText("beta.md");
+	await input.press("Escape");
+	await expect(input).toHaveValue('change:"笑った (少し)"');
+	await expect(entries).toHaveCount(2);
 });
+
+for (const surface of ["sidebar", "table"] as const) {
+	test(`${surface} switches between matched and all changed files`, async ({ obsidian }) => {
+		const root = await obsidian.evaluateApp(() =>
+			(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+		);
+		const git = (...args: string[]) =>
+			execFileSync("git", args, { cwd: root, windowsHide: true });
+		git("init");
+		git("config", "user.name", "Tester");
+		git("config", "user.email", "test@example.com");
+		await obsidian.createNote("hit.md", "検索語\n");
+		await obsidian.createNote("other.md", "別の文章\n");
+		git("add", "--", "hit.md", "other.md");
+		git("commit", "-m", "両方追加");
+		await runPaletteCommand(
+			obsidian,
+			surface === "sidebar" ? "open-sidebar-palette" : "open-table-palette",
+		);
+		const palette = obsidian.page.locator(".my-palette-view").last();
+		const input = palette.locator(".prompt-input");
+		await input.fill("git change:検索語");
+		const entries = palette.locator(".suggestion-item");
+		await expect(entries).toHaveCount(1);
+		await expect(entries.first()).toContainText("hit.md");
+		await entries.first().dblclick();
+		await expect(entries).toHaveCount(1);
+		await expect(entries.first()).toContainText("hit.md");
+		await palette.locator(".my-palette-options-button").click();
+		await menuItems(obsidian.page)
+			.filter({ hasText: t("git.files.showAll") })
+			.click();
+		await expect(entries).toHaveCount(2);
+		await expect(entries.filter({ hasText: "other.md" })).toBeVisible();
+		await palette.locator(".my-palette-options-button").click();
+		await menuItems(obsidian.page)
+			.filter({ hasText: t("git.files.showMatches") })
+			.click();
+		await expect(entries).toHaveCount(1);
+	});
+}
 
 for (const surface of ["modal", "sidebar", "table"] as const) {
 	test(`${surface} middle-click opens deleted Git files in a read-only background tab`, async ({

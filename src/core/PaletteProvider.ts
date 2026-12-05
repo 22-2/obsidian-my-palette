@@ -18,6 +18,8 @@ export interface PaletteSearchRequest {
 	sourceFiles?: readonly TFile[];
 	/** Git履歴のコミットを選んだ後は、そのコミットの変更ファイルを検索する。 */
 	gitCommit?: GitCommitResult;
+	/** change: の一致から開いたコミットでも全ファイルを表示する。 */
+	gitShowAll?: boolean;
 	/** ブックマークのツリービューで入ったグループ。最上位からのインデックスのパス。 */
 	bookmarkGroup?: readonly number[];
 }
