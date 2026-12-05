@@ -97,6 +97,24 @@ class FileHistoryModal extends SelectionModal<Row> {
 	protected override async onSuggestionPreview(row: Row): Promise<void> {
 		await openGitFile(this.plugin.app, row.file, true);
 	}
+	protected override handlesSuggestionMiddleClick(): boolean {
+		return true;
+	}
+	protected override async onSuggestionMiddleClick(row: Row): Promise<void> {
+		const { workspace } = this.plugin.app;
+		const activeLeaf = workspace.getMostRecentLeaf();
+		try {
+			await openGitFile(this.plugin.app, row.file, false, false);
+		} catch (error) {
+			new Notice(error instanceof Error ? error.message : String(error));
+		} finally {
+			if (this.inputEl.isConnected) {
+				if (activeLeaf && workspace.getMostRecentLeaf() !== activeLeaf)
+					workspace.setActiveLeaf(activeLeaf, { focus: false });
+				this.inputEl.focus({ preventScroll: true });
+			}
+		}
+	}
 	protected override async onItemActivated(row: Row): Promise<void> {
 		this.close();
 		run(() => openGitFile(this.plugin.app, row.file));

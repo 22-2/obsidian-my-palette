@@ -301,6 +301,50 @@ test("previews file history without closing the list or losing input focus", asy
 	await expect(history).toBeVisible();
 });
 
+test("middle-click opens a file history entry in a background tab", async ({ obsidian }) => {
+	await obsidian.createNote("履歴.md", "過去の本文\n");
+	const root = await obsidian.evaluateApp(() =>
+		(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+	);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: root, windowsHide: true });
+	git("init");
+	git("config", "user.name", "Tester");
+	git("config", "user.email", "test@example.com");
+	git("add", "--", "履歴.md");
+	git("commit", "-m", "保存");
+	const hash = git("rev-parse", "HEAD").toString().trim();
+	await obsidian.createNote("現在.md", "現在の内容");
+	await obsidian.open("現在.md");
+	const page = await openHomeWith(obsidian, "git ");
+	const palette = page.locator(".my-palette-suggest-modal").first();
+	await palette.locator(".suggestion-item").filter({ hasText: "保存" }).dblclick();
+	await palette
+		.locator(".suggestion-item")
+		.filter({ hasText: "履歴.md" })
+		.click({ button: "right" });
+	await menuItems(page)
+		.filter({ hasText: t("git.fileHistory") })
+		.click();
+	const history = page.locator(".my-palette-suggest-modal").last();
+	const entry = history.locator(".suggestion-item").filter({ hasText: "保存" });
+	await expect(entry).toBeVisible();
+	await entry.click({ button: "middle" });
+	await expect
+		.poll(() =>
+			obsidian.evaluateApp(() =>
+				app.workspace
+					.getLeavesOfType("my-palette-git-version")
+					.map((leaf) => leaf.view.getState()),
+			),
+		)
+		.toEqual([expect.objectContaining({ hash, path: "履歴.md", preview: false })]);
+	await expect
+		.poll(() => obsidian.evaluateApp(() => app.workspace.getActiveFile()?.path))
+		.toBe("現在.md");
+	await expect(history).toBeVisible();
+	await expect(history.locator(".prompt-input")).toBeFocused();
+});
+
 test("restores an editable copy without overwriting the current file", async ({ obsidian }) => {
 	await obsidian.createNote("folder/復元.md", "以前の本文\n");
 	const root = await obsidian.evaluateApp(() =>
