@@ -19,6 +19,7 @@
 	"help.gitSearch.commit": "コミットハッシュを検索",
 	"help.gitSearch.date": "作者日付を YYYY-MM-DD で絞り込む（指定日を含む）",
 	"help.gitSearch.file": "変更されたパスを検索（ワイルドカード * と ? に対応）",
+	"help.gitSearch.change": "追加・削除された行を文字列で検索（file: と併用すると同じファイル）",
 	"git.files.placeholder": "変更されたファイルを検索",
 	"git.files.footer": "{hash} · {subject}（マージは第一親との差分）",
 	"git.openVersion": "この時点の内容を開く",

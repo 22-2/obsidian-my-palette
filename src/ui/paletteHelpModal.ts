@@ -49,6 +49,7 @@ export class PaletteHelpModal extends Modal {
 				["commit:", t("help.gitSearch.commit")],
 				["after: / before:", t("help.gitSearch.date")],
 				["file:", t("help.gitSearch.file")],
+				["change:", t("help.gitSearch.change")],
 			]) {
 				const row = git.createDiv("my-palette-help-modal__row");
 				row.createEl("code", { text: syntax });
