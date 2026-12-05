@@ -7,6 +7,7 @@ import {
 	git,
 	githubFileUri,
 	listChanges,
+	listChangedPaths,
 	listCommits,
 	listCommitsForPath,
 	listFileHistory,
@@ -22,6 +23,50 @@ afterEach(async () => {
 });
 
 describe("Git history", () => {
+	it("変更行を文字どおりに検索し、一致したファイルだけを返す", async () => {
+		root = await mkdtemp(join(tmpdir(), "palette-git-"));
+		await git(root, ["init"]);
+		await git(root, ["config", "user.name", "Tester"]);
+		await git(root, ["config", "user.email", "test@example.com"]);
+		await writeFile(join(root, "a.md"), "before\n");
+		await writeFile(join(root, "b.md"), "other\n");
+		await git(root, ["add", "--all"]);
+		await git(root, ["commit", "-m", "first"]);
+		await writeFile(join(root, "a.md"), "彼女は笑った (少し)\n");
+		await writeFile(join(root, "b.md"), "other changed\n");
+		await git(root, ["add", "--all"]);
+		await git(root, ["commit", "-m", "second"]);
+		const hash = (await git(root, ["rev-parse", "HEAD"])).toString().trim();
+		const matches = await listChangedPaths(root, { change: "笑った (少し)" });
+		expect(matches.get(hash)).toEqual(new Set(["a.md"]));
+		expect((await listChangedPaths(root, { change: "笑った (別)" })).size).toBe(0);
+		await expect(listChangedPaths(root, { change: "改行\n検索" })).rejects.toThrow("改行");
+		expect((await listChangedPaths(root, { file: "b.md" })).get(hash)).toEqual(
+			new Set(["b.md"]),
+		);
+	}, 20_000);
+
+	it("名前変更と内容の変更が同じコミットにある場合、変更前後のパスを対応付ける", async () => {
+		root = await mkdtemp(join(tmpdir(), "palette-git-"));
+		await git(root, ["init"]);
+		await git(root, ["config", "user.name", "Tester"]);
+		await git(root, ["config", "user.email", "test@example.com"]);
+		await writeFile(join(root, "old.md"), "共通の長い行がここにあります\n".repeat(20));
+		await git(root, ["add", "--all"]);
+		await git(root, ["commit", "-m", "first"]);
+		await rename(join(root, "old.md"), join(root, "new.md"));
+		await writeFile(
+			join(root, "new.md"),
+			"共通の長い行がここにあります\n".repeat(20) + "追加した言葉\n",
+		);
+		await git(root, ["add", "--all"]);
+		await git(root, ["commit", "-m", "rename and edit"]);
+		const hash = (await git(root, ["rev-parse", "HEAD"])).toString().trim();
+		expect((await listChangedPaths(root, { change: "追加した言葉" })).get(hash)).toEqual(
+			new Set(["old.md", "new.md"]),
+		);
+		expect((await listChangedPaths(root, { file: "old.md" })).get(hash)).toContain("old.md");
+	}, 20_000);
 	it("reads binary history without changing its bytes", async () => {
 		root = await mkdtemp(join(tmpdir(), "palette-git-"));
 		await git(root, ["init"]);

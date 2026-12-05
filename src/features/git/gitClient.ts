@@ -92,6 +92,62 @@ export async function listCommitsForPath(
 	);
 }
 
+/** 差分に一致するパスをコミットごとに返す。マージは各親との差分を合わせる。 */
+export async function listChangedPaths(
+	root: string,
+	condition: { change: string } | { file: string },
+	signal?: AbortSignal,
+): Promise<Map<string, Set<string>>> {
+	const args = [
+		"log",
+		"--branches",
+		"--remotes",
+		"--tags",
+		"HEAD",
+		"--full-history",
+		"-m",
+		"--no-ext-diff",
+		"--no-textconv",
+		"--name-status",
+		"-z",
+		"--format=%x00%H%x00",
+	];
+	if ("change" in condition) {
+		// -G は拡張正規表現なので、検索語は正規表現ではなく文字列として渡す。
+		const escaped = condition.change.replace(/[\\.^$*+?()[\]{}|]/g, "\\$&");
+		if (/[\r\n\0]/.test(escaped)) throw new Error("変更内容の検索語に改行は使えません。");
+		args.push(`-G${escaped}`);
+	} else args.push("--", `*${condition.file}*`);
+	const fields = (await git(root, args, signal)).toString("utf8").split("\0");
+	const commits = new Map<string, Set<string>>();
+	let current: Set<string> | undefined;
+	let firstStatus = false;
+	for (let i = 0; i < fields.length;) {
+		if (fields[i] === "" && HASH.test(fields[i + 1] ?? "") && fields[i + 2] === "") {
+			const hash = fields[i + 1];
+			current = commits.get(hash) ?? new Set<string>();
+			commits.set(hash, current);
+			firstStatus = true;
+			i += 3;
+			continue;
+		}
+		let status = fields[i++];
+		if (!status) continue;
+		if (firstStatus && status.startsWith("\n")) status = status.slice(1);
+		firstStatus = false;
+		const path = fields[i++];
+		if (!current || !path || !/^[A-Z][0-9]*$/.test(status))
+			throw new Error("変更ファイルの検索結果を読み取れません。");
+		current.add(path);
+		if (status.startsWith("R") || status.startsWith("C")) {
+			const renamed = fields[i++];
+			if (!renamed) throw new Error("変更ファイルの検索結果を読み取れません。");
+			current.add(renamed);
+		}
+	}
+	return commits;
+}
+
 /** 指定した版から遡り、名前変更前のパスも含めて各変更を返す。 */
 export async function listFileHistory(
 	root: string,

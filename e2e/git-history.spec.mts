@@ -22,7 +22,7 @@ test("filters commits by Git fields and combines file conditions", async ({ obsi
 	git("init");
 	git("config", "user.name", "Alice");
 	git("config", "user.email", "test@example.com");
-	await obsidian.createNote("alpha.md", "first");
+	await obsidian.createNote("alpha.md", "彼女は笑った (少し)\n");
 	git("add", "--", "alpha.md");
 	execFileSync("git", ["commit", "-m", "修正 メニュー"], {
 		cwd: root,
@@ -35,8 +35,9 @@ test("filters commits by Git fields and combines file conditions", async ({ obsi
 	});
 	const first = git("rev-parse", "HEAD").toString().trim();
 	git("config", "user.name", "Bob");
-	await obsidian.createNote("beta.md", "second");
-	git("add", "--", "beta.md");
+	await obsidian.createNote("alpha.md", "彼女は笑った (少し)\n追加行\n");
+	await obsidian.createNote("beta.md", "彼女は笑った (少し)\n");
+	git("add", "--", "alpha.md", "beta.md");
 	execFileSync("git", ["commit", "-m", "追加 ノート"], {
 		cwd: root,
 		windowsHide: true,
@@ -55,9 +56,11 @@ test("filters commits by Git fields and combines file conditions", async ({ obsi
 		['message:"修正 メニュー" author:Alice', "修正 メニュー"],
 		[`commit:${first.slice(0, 8)}`, "修正 メニュー"],
 		["after:2026-02-15 before:2026-02-15", "追加 ノート"],
-		["file:alpha", "修正 メニュー"],
+		["file:alpha !author:Bob", "修正 メニュー"],
 		["file:*.md !author:Alice", "追加 ノート"],
 		["<file:alpha | author:Bob> !message:修正", "追加 ノート"],
+		['change:"笑った (少し)" file:alpha', "修正 メニュー"],
+		['change:"笑った (少し)" file:beta', "追加 ノート"],
 	] as const) {
 		await input.fill(query);
 		await expect(entries).toHaveCount(1);

@@ -2,10 +2,10 @@ import fuzzysort from "fuzzysort";
 import { parseSearchQuery, type QueryNode, type QueryTerm } from "src/core/searchQuery";
 import type { GitCommit } from "src/features/git/gitClient";
 
-type GitField = "message" | "author" | "commit" | "after" | "before" | "file";
+type GitField = "message" | "author" | "commit" | "after" | "before" | "file" | "change";
 
 function fieldOf(term: QueryTerm): { field: GitField; value: string } | undefined {
-	const match = /^(message|author|commit|after|before|file):(.*)$/i.exec(term.text);
+	const match = /^(message|author|commit|after|before|file|change):(.*)$/i.exec(term.text);
 	if (!match) return;
 	return { field: match[1].toLowerCase() as GitField, value: match[2] };
 }
@@ -76,11 +76,15 @@ function matchesNode(
 }
 
 export function gitFilePatterns(query: string): string[] {
+	return gitPatterns(query, "file");
+}
+
+export function gitPatterns(query: string, field: "file" | "change"): string[] {
 	const node = parseSearchQuery(query);
 	const collect = (part: QueryNode): string[] => {
 		if (part.kind === "term") {
 			const qualifier = fieldOf(part);
-			return qualifier?.field === "file" && qualifier.value ? [qualifier.value] : [];
+			return qualifier?.field === field && qualifier.value ? [qualifier.value] : [];
 		}
 		if (part.kind === "not") return collect(part.operand);
 		return part.operands.flatMap(collect);
@@ -88,13 +92,100 @@ export function gitFilePatterns(query: string): string[] {
 	return node ? [...new Set(collect(node))] : [];
 }
 
+/** 検索語とコミットごとの、一致したファイル。 */
+export type GitPathMatches = ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
+const EMPTY_PATHS: ReadonlySet<string> = new Set();
+
+/** OR の枝を保ち、同じ AND 内の change と file だけを同一ファイルで判定する。 */
+function branches(node: QueryNode): QueryNode[][] {
+	if (node.kind === "or") {
+		const result = node.operands.flatMap(branches);
+		if (result.length > 256) throw new Error("検索条件の組み合わせが多すぎます。");
+		return result;
+	}
+	if (node.kind !== "and") return [[node]];
+	return node.operands.reduce<QueryNode[][]>(
+		(result, operand) => {
+			const alternatives = branches(operand);
+			if (result.length * alternatives.length > 256)
+				throw new Error("検索条件の組み合わせが多すぎます。");
+			return result.flatMap((left) => alternatives.map((right) => [...left, ...right]));
+		},
+		[[]],
+	);
+}
+
+function matchesWithChanges(
+	node: QueryNode,
+	commit: GitCommit,
+	files: ReadonlyMap<string, ReadonlySet<string>>,
+	paths: GitPathMatches,
+	branchCache: WeakMap<QueryNode, QueryNode[][]>,
+	negative = false,
+): boolean | undefined {
+	const alternatives: boolean[] = [];
+	let parsedBranches = branchCache.get(node);
+	if (!parsedBranches) {
+		parsedBranches = branches(node);
+		branchCache.set(node, parsedBranches);
+	}
+	for (const branch of parsedBranches) {
+		let hasCondition = false;
+		let valid = true;
+		const filePaths: ReadonlySet<string>[] = [];
+		const changePaths: ReadonlySet<string>[] = [];
+		for (const part of branch) {
+			if (part.kind === "not") {
+				const value = matchesWithChanges(
+					part.operand,
+					commit,
+					files,
+					paths,
+					branchCache,
+					true,
+				);
+				if (value !== undefined) {
+					hasCondition = true;
+					if (value) valid = false;
+				}
+				continue;
+			}
+			if (part.kind !== "term") throw new Error("検索条件を解析できません。");
+			const field = fieldOf(part);
+			if (field && !field.value) continue;
+			hasCondition = true;
+			if (field?.field === "file" || field?.field === "change") {
+				const found =
+					paths.get(`${field.field}\0${field.value}`)?.get(commit.hash) ?? EMPTY_PATHS;
+				if (field.field === "file") filePaths.push(found);
+				else changePaths.push(found);
+				if (!found.size) valid = false;
+			} else if (!matchesTerm(part, commit, negative, files)) valid = false;
+		}
+		if (!hasCondition) continue;
+		if (valid && changePaths.length && filePaths.length) {
+			const all = [...changePaths, ...filePaths];
+			valid = [...all[0]].some((path) => all.every((set) => set.has(path)));
+		}
+		alternatives.push(valid);
+	}
+	return alternatives.length ? alternatives.some(Boolean) : undefined;
+}
+
 export function filterGitCommits(
 	query: string,
 	commits: readonly GitCommit[],
 	files: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+	paths?: GitPathMatches,
 ): GitCommit[] {
 	const node = parseSearchQuery(query);
+	const branchCache = new WeakMap<QueryNode, QueryNode[][]>();
 	return node
-		? commits.filter((commit) => matchesNode(node, commit, files) !== false)
+		? commits.filter(
+				(commit) =>
+					(paths
+						? matchesWithChanges(node, commit, files, paths, branchCache)
+						: matchesNode(node, commit, files)) !== false,
+			)
 		: [...commits];
 }

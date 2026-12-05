@@ -6,6 +6,7 @@ import {
 	listChanges,
 	listCommits,
 	listCommitsForPath,
+	listChangedPaths,
 	type GitCommit,
 } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
@@ -15,6 +16,7 @@ vi.mock("src/features/git/gitClient", () => ({
 	listCommits: vi.fn(),
 	listChanges: vi.fn(),
 	listCommitsForPath: vi.fn(),
+	listChangedPaths: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -24,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.resetAllMocks();
+	vi.unstubAllGlobals();
 });
 
 function commit(hash: string, subject: string): GitCommit {
@@ -31,6 +34,90 @@ function commit(hash: string, subject: string): GitCommit {
 }
 
 describe("GitProvider", () => {
+	it("変更内容の検索は入力が落ち着くまで待ち、中断した検索を起動しない", async () => {
+		vi.stubGlobal("window", globalThis);
+		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
+		const provider = new GitProvider({} as App);
+		const controller = new AbortController();
+		const pending = provider.search({
+			mode: "git",
+			query: "change:hello",
+			signal: controller.signal,
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		controller.abort();
+		await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+		expect(listChangedPaths).not.toHaveBeenCalled();
+	});
+
+	it("変更内容の検索結果を再利用する", async () => {
+		vi.stubGlobal("window", globalThis);
+		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
+		vi.mocked(listChangedPaths).mockResolvedValue(
+			new Map([["a".repeat(40), new Set(["a.md"])]]),
+		);
+		const provider = new GitProvider({} as App);
+		expect(
+			(await provider.search({ mode: "git", query: "change:hello" })).map(
+				(item) => item.primary,
+			),
+		).toEqual(["first"]);
+		expect(
+			(await provider.search({ mode: "git", query: "change:hello" })).map(
+				(item) => item.primary,
+			),
+		).toEqual(["first"]);
+		expect(listChangedPaths).toHaveBeenCalledTimes(1);
+	});
+
+	it("履歴の再読み込みが同じ結果なら、検索結果をキャッシュできる", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("window", globalThis);
+		vi.mocked(listCommits).mockImplementation(async () => [commit("a", "first")]);
+		vi.mocked(listChangedPaths).mockResolvedValue(
+			new Map([["a".repeat(40), new Set(["a.md"])]]),
+		);
+		const provider = new GitProvider({} as App);
+		await provider.search({ mode: "git", query: "" });
+		vi.advanceTimersByTime(2_001);
+		const pending = provider.search({ mode: "git", query: "change:hello" });
+		await vi.advanceTimersByTimeAsync(500);
+		await pending;
+		await provider.search({ mode: "git", query: "change:hello" });
+		expect(listChangedPaths).toHaveBeenCalledOnce();
+	});
+
+	it("Gitの差分検索中に入力を変えると処理を中止し、結果をキャッシュしない", async () => {
+		vi.stubGlobal("window", globalThis);
+		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
+		let cancel!: () => void;
+		vi.mocked(listChangedPaths)
+			.mockReturnValueOnce(
+				new Promise((_, reject) => {
+					cancel = () => reject(new DOMException("Aborted", "AbortError"));
+				}),
+			)
+			.mockResolvedValueOnce(new Map([["a".repeat(40), new Set(["a.md"])]]));
+		const provider = new GitProvider({} as App);
+		const controller = new AbortController();
+		const pending = provider.search({
+			mode: "git",
+			query: "change:hello",
+			signal: controller.signal,
+		});
+		await vi.waitFor(() => expect(listChangedPaths).toHaveBeenCalledOnce());
+		expect(vi.mocked(listChangedPaths).mock.calls[0][2]).toBe(controller.signal);
+		controller.abort();
+		cancel();
+		await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+		expect(
+			(await provider.search({ mode: "git", query: "change:hello" })).map(
+				(item) => item.primary,
+			),
+		).toEqual(["first"]);
+		expect(listChangedPaths).toHaveBeenCalledTimes(2);
+	});
 	it("中断されたファイル検索はキャッシュしない", async () => {
 		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
 		let finish!: (value: Set<string>) => void;

@@ -43,6 +43,30 @@ describe("Git の検索構文", () => {
 		expect(filterGitCommits("file:note | author:Alice", commits, files)).toEqual(commits);
 		expect(filterGitCommits("!file:note", commits, files)).toEqual([commits[0], commits[2]]);
 	});
+	it("変更内容とファイル条件を同じファイルで照合し、OR と除外を扱う", () => {
+		const paths = new Map([
+			[
+				"change\0笑った",
+				new Map([
+					["abc123", new Set(["a.md"])],
+					["def456", new Set(["b.md"])],
+				]),
+			],
+			[
+				"file\0a.md",
+				new Map([
+					["abc123", new Set(["a.md"])],
+					["def456", new Set(["a.md"])],
+				]),
+			],
+		]);
+		const find = (query: string) =>
+			filterGitCommits(query, commits, new Map(), paths).map((item) => item.hash);
+		expect(find("change:笑った file:a.md")).toEqual(["abc123"]);
+		expect(find("<change:笑った file:a.md> | author:Bob")).toEqual(["abc123", "def456"]);
+		expect(find("!<change:笑った file:a.md>")).toEqual(["def456", "fed789"]);
+		expect(find("change:笑った !file:a.md")).toEqual([]);
+	});
 	it("表示上の作者日付を両端を含めて比較する", () => {
 		expect(subjects("after:2026-01-01 before:2026-01-31")).toEqual(["fix menu", "add fix"]);
 		expect(subjects("after:2026-02-30")).toEqual([]);
