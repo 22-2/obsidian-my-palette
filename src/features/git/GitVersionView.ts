@@ -1,5 +1,11 @@
 import type { FakeEditor } from "@22-2/obsidian-magical-editor";
-import { ItemView, Menu, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import {
+	ItemView,
+	Menu,
+	type MarkdownFileInfo,
+	type ViewStateResult,
+	type WorkspaceLeaf,
+} from "obsidian";
 import { contentReference, readVersion, validateHash } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
 import { t } from "src/i18n";
@@ -117,6 +123,11 @@ export class GitVersionView extends ItemView {
 		this.contentEl.addClass("my-palette-git-version");
 		this.bodyEl = this.contentEl.createDiv("my-palette-git-version-body");
 		this.refreshTitle();
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", (leaf) => {
+				if (leaf === this.leaf) this.claimSearchTarget();
+			}),
+		);
 		this.registerDomEvent(
 			this.contentEl,
 			"contextmenu",
@@ -165,6 +176,16 @@ export class GitVersionView extends ItemView {
 		titleEl?.setText(text);
 	}
 
+	/**
+	 * Ctrl+F は workspace.activeEditor に向けて飛びます。読み取り専用の本文はフォーカスを受け取れないため、
+	 * 窓を選び直すと Obsidian がこの対象を空にします。この版の窓が選ばれたときに登録し直します。
+	 */
+	private claimSearchTarget(): void {
+		const view = this.editor?.view;
+		if (!view || this.app.workspace.activeLeaf !== this.leaf) return;
+		this.app.workspace.activeEditor = view as unknown as MarkdownFileInfo;
+	}
+
 	private async renderVersion(): Promise<void> {
 		const generation = ++this.generation;
 		const version = this.version;
@@ -196,6 +217,7 @@ export class GitVersionView extends ItemView {
 			this.replaceBody();
 			this.editor = editor;
 			if (this.bodyEl) editor.loadToDom(this.bodyEl);
+			this.claimSearchTarget();
 		} catch (error) {
 			if (generation !== this.generation) return;
 			this.replaceBody();
