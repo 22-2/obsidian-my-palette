@@ -60,7 +60,6 @@ export class GitVersionView extends ItemView {
 	private version?: VersionState;
 	private editor?: FakeEditor;
 	private generation = 0;
-	private versionTitleEl?: HTMLElement;
 	private bodyEl?: HTMLElement;
 	private root?: string;
 
@@ -74,9 +73,10 @@ export class GitVersionView extends ItemView {
 		return GIT_VERSION_VIEW;
 	}
 	getDisplayText(): string {
-		return this.version
-			? `${this.version.path} · ${this.version.hash.slice(0, 8)}`
-			: t("git.version.title");
+		if (!this.version) return t("git.version.title");
+		// タブはファイル名だけにする。パスと短縮IDは見出しに出す。
+		const { path } = this.version;
+		return path.slice(path.lastIndexOf("/") + 1);
 	}
 	getIcon(): string {
 		return "file-clock";
@@ -115,8 +115,8 @@ export class GitVersionView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		this.contentEl.addClass("my-palette-git-version");
-		this.versionTitleEl = this.contentEl.createDiv("my-palette-git-version-title");
 		this.bodyEl = this.contentEl.createDiv("my-palette-git-version-body");
+		this.refreshTitle();
 		this.registerDomEvent(
 			this.contentEl,
 			"contextmenu",
@@ -141,6 +141,7 @@ export class GitVersionView extends ItemView {
 
 	async setState(state: unknown, result: ViewStateResult): Promise<void> {
 		this.version = versionState(state);
+		this.refreshTitle();
 		this.root = undefined;
 		await this.renderVersion();
 		await super.setState(state, result);
@@ -152,13 +153,22 @@ export class GitVersionView extends ItemView {
 		this.editor = undefined;
 	}
 
+	/**
+	 * Obsidian は見出しの文字を、開いた時点の表示名で一度だけ書きます。版が決まったあとに書き直さないと、
+	 * 見出しに古い表示名が残ります。見出し要素は公開型にないので、この関数だけで触ります。
+	 */
+	private refreshTitle(): void {
+		const { titleEl } = this as unknown as { titleEl?: HTMLElement };
+		const text = this.version
+			? `${this.version.path} · ${this.version.hash.slice(0, 8)}`
+			: t("git.version.title");
+		titleEl?.setText(text);
+	}
+
 	private async renderVersion(): Promise<void> {
 		const generation = ++this.generation;
 		const version = this.version;
 		if (!version) return;
-		this.versionTitleEl?.setText(
-			`${version.path} · ${version.hash.slice(0, 8)} · ${t("git.version.readOnly")}`,
-		);
 		try {
 			const root = await repositoryRoot(this.app);
 			if (generation !== this.generation) return;
