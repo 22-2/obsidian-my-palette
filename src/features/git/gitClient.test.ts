@@ -163,7 +163,8 @@ describe("Git history", () => {
 		const uri = new URL(obsidianGitUri("小説 vault", hash, "資料/設定 & 旧.md"));
 		expect(uri.toString()).not.toContain("+");
 		expect(uri.searchParams.get("vault")).toBe("小説 vault");
-		expect(uri.searchParams.get("path")).toBe("資料/設定 & 旧.md");
+		expect(uri.searchParams.has("path")).toBe(false);
+		expect(uri.searchParams.get("file")).toBe("資料/設定 & 旧.md");
 		expect(uri.searchParams.get("commit")).toBe(hash);
 		expect(githubFileUri("git@github.com:user/repo.git", hash, "資料/a b.md")).toBe(
 			`https://github.com/user/repo/blob/${hash}/%E8%B3%87%E6%96%99/a%20b.md`,

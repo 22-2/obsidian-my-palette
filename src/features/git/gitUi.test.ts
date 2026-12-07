@@ -6,7 +6,10 @@ import {
 	gitCopyOperations,
 	populateGitFileMenu,
 	populateGitVersionPaneMenu,
+	registerGitProtocol,
 } from "src/features/git/gitUi";
+import { repositoryRoot } from "src/features/git/gitRepository";
+import { openGitVersion } from "src/features/git/gitVersionOpening";
 import { copyEntries } from "src/ui/copyOperations";
 import { recordingMenu, SEPARATOR } from "src/ui/testing/recordingMenu";
 
@@ -101,14 +104,14 @@ describe("変更ファイルのコピー", () => {
 	it("Obsidianリンクは、1件ならそのリンクを、複数件なら改行でつないだリンクをコピーする", async () => {
 		await copyBy("Obsidianリンクをコピー", [file("notes/a.md")]);
 		expect(written).toEqual([
-			`obsidian://my-palette-git?vault=My%20Vault&commit=${HASH}&path=notes%2Fa.md`,
+			`obsidian://my-palette-git?vault=My%20Vault&commit=${HASH}&file=notes%2Fa.md`,
 		]);
 
 		written.length = 0;
 		await copyBy("Obsidianリンクをまとめてコピー", [file("a.md"), file("b.md"), file("c.md")]);
 		const lines = written[0].split("\n");
 		expect(lines).toHaveLength(3);
-		expect(lines.map((line) => new URL(line).searchParams.get("path"))).toEqual([
+		expect(lines.map((line) => new URL(line).searchParams.get("file"))).toEqual([
 			"a.md",
 			"b.md",
 			"c.md",
@@ -262,5 +265,52 @@ describe("変更ファイルのメニュー", () => {
 		const { menu, titles } = recordingMenu();
 		populateGitFileMenu(menu, plugin, [], vi.fn());
 		expect(titles).toEqual([]);
+	});
+});
+
+describe("obsidian://my-palette-git", () => {
+	const leaf = { id: "tab" };
+
+	beforeEach(() => {
+		vi.mocked(openGitVersion).mockReset();
+		vi.mocked(repositoryRoot).mockReset();
+		vi.mocked(repositoryRoot).mockResolvedValue("C:/vault");
+	});
+
+	/** Obsidian が渡す形（vault は取り除かれ、path ではなく file が届く）で、登録されたハンドラーを取り出す。 */
+	function protocolHandler(): (params: Record<string, string>) => void {
+		let handler: ((params: Record<string, string>) => void) | undefined;
+		const testPlugin = {
+			app: { vault: { getName: () => "suizen" }, workspace: { getLeaf: () => leaf } },
+			registerObsidianProtocolHandler: (
+				_action: string,
+				fn: (params: Record<string, string>) => void,
+			) => {
+				handler = fn;
+			},
+		} as unknown as MyPalettePlugin;
+		registerGitProtocol(testPlugin);
+		if (!handler) throw new Error("handler not registered");
+		return handler;
+	}
+
+	it("vault を取り除かれた params でも、コミットと file の版を開く", async () => {
+		protocolHandler()({ action: "my-palette-git", commit: HASH, file: "notes/a.md" });
+		await settle();
+		expect(openGitVersion).toHaveBeenCalledExactlyOnceWith(
+			leaf,
+			HASH,
+			"notes/a.md",
+			false,
+			undefined,
+			true,
+		);
+	});
+
+	it("commit か file がなければ、開かずに理由を通知する", async () => {
+		protocolHandler()({ action: "my-palette-git", commit: HASH });
+		await settle();
+		expect(openGitVersion).not.toHaveBeenCalled();
+		expect(hoisted.notices).toHaveLength(1);
 	});
 });

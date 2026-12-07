@@ -304,7 +304,7 @@ test("opens committed content and copies a link to a deleted file", async ({ obs
 	const copied = await obsidian.evaluateApp(() => navigator.clipboard.readText());
 	const uri = new URL(copied);
 	expect(uri.searchParams.get("commit")).toBe(parent);
-	expect(uri.searchParams.get("path")).toBe("過去のメモ.md");
+	expect(uri.searchParams.get("file")).toBe("過去のメモ.md");
 	await file.click();
 	await palette.locator(".prompt-input").focus();
 	await page.keyboard.press("Enter");
@@ -692,7 +692,7 @@ test("copies the links, paths and hash of every selected Git file, one per line"
 	expect(links).toHaveLength(2);
 	for (const uri of links) expect(uri.searchParams.get("commit")).toBe(hash);
 	// 選んだのは、一覧の先頭の2件。
-	expect(links.map((uri) => uri.searchParams.get("path"))).toEqual(names.slice(0, 2));
+	expect(links.map((uri) => uri.searchParams.get("file"))).toEqual(names.slice(0, 2));
 
 	await openCopyMenu();
 	await menuItems(page)

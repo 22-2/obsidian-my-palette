@@ -245,9 +245,13 @@ export async function readVersion(root: string, hash: string, path: string): Pro
 	return new TextDecoder("utf-8", { fatal: true }).decode(data);
 }
 
+/**
+ * Obsidian は `path` を絶対パスの予約名として扱い、保管庫を探してしまう。
+ * リポジトリからの相対パスは `file` で渡す。`vault` は、Obsidian が窓を選ぶために必要。
+ */
 export function obsidianGitUri(vault: string, hash: string, path: string): string {
 	validateHash(hash);
-	const params = new URLSearchParams({ vault, commit: hash, path });
+	const params = new URLSearchParams({ vault, commit: hash, file: path });
 	return `obsidian://my-palette-git?${params.toString().replaceAll("+", "%20")}`;
 }
 

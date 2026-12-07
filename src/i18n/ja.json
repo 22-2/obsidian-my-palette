@@ -54,7 +54,7 @@
 	"git.copyPath.multiple": "パスをまとめてコピー",
 	"git.copyHash": "コミットハッシュをコピー",
 	"git.noGithub": "originがGitHubのリポジトリではありません。",
-	"git.invalidLink": "Git履歴のリンクが正しくないか、保管庫が違います。",
+	"git.invalidLink": "Git履歴のリンクが正しくありません。",
 	"moc.badge.excluded": "Obsidian の除外 · 取り込み",
 	"moc.badge.mutual": "相互リンク済み",
 	"moc.badge.outgoing": "発リンク済み",

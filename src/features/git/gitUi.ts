@@ -276,13 +276,17 @@ export function populateGitVersionPaneMenu(
 	addGitFileActions(menu, plugin, [result], undefined, hasSource);
 }
 
+/**
+ * Why: Obsidian は vault= で窓を選んだあと、vault を取り除いてからこの関数へ渡す。
+ * そのため保管庫の名前は見ず、届いた窓が正しい保管庫であることに任せる。
+ * ファイルは path ではなく file で受け取る（path は Obsidian が絶対パスとして扱う予約名）。
+ */
 export function registerGitProtocol(plugin: MyPalettePlugin): void {
 	plugin.registerObsidianProtocolHandler("my-palette-git", (params) => {
 		run(async () => {
-			if (params.vault !== plugin.app.vault.getName() || !params.commit || !params.path)
-				throw new Error(t("git.invalidLink"));
+			if (!params.commit || !params.file) throw new Error(t("git.invalidLink"));
 			const root = await repositoryRoot(plugin.app);
-			await showVersion(plugin.app, root, params.commit, params.path);
+			await showVersion(plugin.app, root, params.commit, params.file);
 		});
 	});
 }
