@@ -1,4 +1,5 @@
 import { isAuditKind } from "src/core/results";
+import { normalizeSavedSearches } from "src/core/savedSearches";
 import type { PaletteModeId } from "src/core/results";
 import { isBookmarkView } from "src/core/bookmarkView";
 import type {
@@ -137,6 +138,7 @@ export function mergeSettings(data: unknown): MyPaletteSettings {
 			),
 		},
 		modes: normalizeModes(source),
+		savedSearches: normalizeSavedSearches(source.savedSearches),
 		integrations: normalizeIntegrations(source),
 		file: {
 			sortPriorities,

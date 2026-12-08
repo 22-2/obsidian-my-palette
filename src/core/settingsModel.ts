@@ -1,5 +1,6 @@
 import type { PaletteModeId, AuditKind } from "src/core/results";
 import type { BookmarkView } from "src/core/bookmarkView";
+import type { SavedSearch } from "src/core/savedSearches";
 import { DEFAULT_HOTKEYS, type PaletteHotkeys } from "src/core/hotkeys";
 
 export interface SearchHistorySettings {
@@ -279,6 +280,7 @@ export interface MyPaletteSettings {
 	/** タブで既に開いているノートを開くと、別のタブを開く代わりにそのタブへフォーカスする。 */
 	focusExistingTab: boolean;
 	searchHistory: SearchHistorySettings;
+	savedSearches: SavedSearch[];
 	modes: ModeSettingsMap;
 	file: {
 		sortPriorities: FileSortPriorities;
@@ -337,6 +339,7 @@ export const DEFAULT_SETTINGS: MyPaletteSettings = {
 	},
 	openExternalMarkdownInObsidian: true,
 	focusExistingTab: true,
+	savedSearches: [],
 	searchHistory: {
 		enabled: true,
 		addDelayMs: SETTING_DEFAULTS.searchHistory.addDelayMs,
