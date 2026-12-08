@@ -67,6 +67,8 @@ export const ICONS = {
 
 	// パレットの操作
 	search: "search",
+	savedSearch: "search-check",
+	saveSearch: "save",
 	history: "history",
 	options: "settings-2",
 	highlight: "highlighter",

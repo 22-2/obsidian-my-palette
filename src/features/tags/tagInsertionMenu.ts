@@ -20,6 +20,7 @@ function resolveTagTarget(app: App, result: PaletteResult): TFile | undefined {
 		result.mode === "tag" ||
 		result.mode === "audit" ||
 		result.mode === "search-history" ||
+		result.mode === "saved-search" ||
 		result.mode === "mode-entry"
 	)
 		return undefined;

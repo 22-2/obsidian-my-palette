@@ -65,8 +65,12 @@ export class AuditProvider implements PaletteProvider<AuditResult> {
 		this.cached = undefined;
 	}
 
-	async search({ query, includeIgnored = false }: PaletteSearchRequest): Promise<AuditResult[]> {
-		const results = await this.currentResults(includeIgnored);
+	async search({
+		query,
+		includeIgnored = false,
+		auditKind,
+	}: PaletteSearchRequest): Promise<AuditResult[]> {
+		const results = await this.currentResults(includeIgnored, auditKind);
 		if (!query.trim()) return results;
 		// Why: 行を区別するのはパス(またはリンクの文字列)。名前はフォルダーをまたいで重複する。
 		return searchFuzzyQuery(query, results, [searchKey]).map(({ obj }) => obj);
@@ -76,9 +80,9 @@ export class AuditProvider implements PaletteProvider<AuditResult> {
 	 * Vault か設定が変わったときだけ、監査をやり直す。キーは解決済みの除外を保持するので、Obsidian の
 	 * 除外ファイルとコアプラグインのフォルダーも数に入る。
 	 */
-	private currentResults(includeIgnored: boolean): Promise<AuditResult[]> {
+	private currentResults(includeIgnored: boolean, auditKind?: AuditKind): Promise<AuditResult[]> {
 		const settings = this.settings();
-		const { kind } = settings.audit;
+		const kind = auditKind ?? settings.audit.kind;
 		const key = JSON.stringify([kind, auditExclusions(this.app, settings, includeIgnored)]);
 		if (this.cached?.key === key) return this.cached.results;
 		const results = auditVault(this.app, kind, settings, includeIgnored).then((report) =>

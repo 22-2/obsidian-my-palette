@@ -54,6 +54,7 @@ test("Clear search history asks for confirmation and clears only the palette's o
 		t("palette.ignored.label"),
 		t("menu.openableFilesOnly"),
 		t("menu.moveToRightSidebar"),
+		t("savedSearches.save"),
 		t("menu.openPluginSettings"),
 		t("menu.help"),
 		t("palette.control.clearHistory"),

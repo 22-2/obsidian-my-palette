@@ -77,6 +77,7 @@ test("moves the current modal search into a fresh sidebar pane", async ({ obsidi
 		t("palette.ignored.label"),
 		t("menu.openableFilesOnly"),
 		t("menu.moveToRightSidebar"),
+		t("savedSearches.save"),
 		t("menu.openPluginSettings"),
 		t("menu.help"),
 		t("palette.control.clearHistory"),

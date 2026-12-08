@@ -1,4 +1,4 @@
-import type { App, TFile } from "obsidian";
+import { Notice, type App, type TFile } from "obsidian";
 import { PaletteMenu } from "src/ui/paletteMenu";
 import { showMenuAtEvent } from "src/ui/menus";
 import { homeItemId } from "src/features/palette/homeItems";
@@ -35,6 +35,7 @@ import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
 import { populatePaletteResultMenu } from "src/features/palette/actions/resultContextMenu";
 import { addGitMatchViewAction } from "src/features/palette/actions/gitMatchView";
+import { addSaveSearchAction } from "src/features/palette/actions/savedSearchMenu";
 import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import type { PaletteRestoreState } from "src/features/palette/restoreState";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
@@ -134,6 +135,8 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			sourceFiles,
 			includeIgnored: restore?.includeIgnored ?? false,
 			onModesChange: () => this.refreshSuggestions(),
+			onProviderChange: () =>
+				this.refreshSuggestionsKeepingSelection((left, right) => left.id === right.id),
 			onStateChange: (state) => {
 				if (this.state?.input !== state.input || this.state?.mode !== state.mode)
 					this.contentPreview.reset();
@@ -187,6 +190,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			moveToSidebar: () => this.moveToSidebar(),
 			getSwitches: () => this.switches,
 			populateActions: (menu) => {
+				addSaveSearchAction(menu, this.plugin, this.session.captureSavedSearch());
 				this.populateBookmarkActions(menu);
 				addGitMatchViewAction(menu, this.session, () => this.refreshSuggestions());
 			},
@@ -195,6 +199,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			showFileSearchOptions: true,
 		});
 		this.auditKindChoice = createAuditKindChoice(this.plugin, () => {
+			this.session.clearSavedAuditKind();
 			this.updateMode();
 			this.refreshSuggestions();
 		});
@@ -349,14 +354,14 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			state,
 			this.session.modeAlias,
 			this.modeEntries,
-			this.plugin.settings.audit.kind,
+			this.session.auditKind,
 		);
 		this.updatePlaceholder(chrome.placeholder);
 		this.setModeChip(chrome.chip);
 		this.modalEl.setAttribute("data-mode", this.mode);
 		this.modalEl.setAttribute("data-everything-scope", this.everythingScope);
 		syncIgnoredToggle(this.ignoredToggle, this.mode);
-		syncAuditKindChoice(this.auditKindChoice, this.mode, this.plugin.settings.audit.kind);
+		syncAuditKindChoice(this.auditKindChoice, this.mode, this.session.auditKind);
 		syncBookmarkViewChoice(
 			this.bookmarkViewChoice,
 			this.mode,
@@ -364,7 +369,12 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		);
 		this.updateFooterText(
 			palettePageFooter(state.route) ??
-				sourceFooterText(this.app, this.mode, this.sourceFile, this.sourceFiles),
+				sourceFooterText(
+					this.app,
+					this.mode,
+					this.session.savedSourceFiles?.[0] ?? this.sourceFile,
+					this.session.savedSourceFiles ?? this.sourceFiles,
+				),
 		);
 		const canSort =
 			state.route.kind !== "other" &&
@@ -473,6 +483,20 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		}
 		if (result.mode === "mode-entry") {
 			this.enterMode(result);
+			return;
+		}
+		if (result.mode === "saved-search") {
+			if (action !== "primary") return;
+			const error = this.session.activateSavedSearch(result.search);
+			if (error) {
+				new Notice(error);
+				return;
+			}
+			this.ignoredToggle?.set(result.search.includeIgnored);
+			this.panelInput(result.search.query);
+			this.clearSuggestions();
+			this.refreshSuggestions();
+			this.focusSearchInput();
 			return;
 		}
 		if (result.mode === "git" && result.kind === "commit" && action === "primary") {

@@ -1,6 +1,7 @@
 import type { SearchHistoryEntry } from "src/core/searchHistoryTypes";
 import type { TFile } from "obsidian";
 import type { BookmarkEntry } from "src/core/bookmarkEntry";
+import type { SavedSearch } from "src/core/savedSearches";
 
 export type PaletteMode =
 	| "file"
@@ -10,6 +11,7 @@ export type PaletteMode =
 	| "backlink"
 	| "heading"
 	| "bookmark"
+	| "saved-search"
 	| "smart"
 	| "tab"
 	| "plugin"
@@ -28,6 +30,7 @@ export type PaletteModeId =
 	| "backlinks"
 	| "headings"
 	| "bookmarks"
+	| "saved-searches"
 	| "smart"
 	| "tabs"
 	| "plugins"
@@ -122,6 +125,11 @@ export interface EverythingResult extends BaseResult {
 
 export interface SearchHistoryResult extends Omit<BaseResult, "mode">, SearchHistoryEntry {
 	mode: "search-history";
+}
+
+export interface SavedSearchResult extends BaseResult {
+	mode: "saved-search";
+	search: SavedSearch;
 }
 
 /** 関連するノートの代表的な発リンクまたは被リンクの出現箇所。 */
@@ -294,6 +302,7 @@ export interface AuditFolderResult extends AuditResultBase {
 export type AuditResult = AuditFileResult | AuditBrokenLinkResult | AuditFolderResult;
 
 export type PaletteResult =
+	| SavedSearchResult
 	| FileResult
 	| GitCommitResult
 	| GitFileResult
@@ -343,6 +352,7 @@ export function getResultFilePath(result: PaletteResult): string | undefined {
 		case "property":
 		case "audit":
 		case "search-history":
+		case "saved-search":
 		case "mode-entry":
 			return undefined;
 	}

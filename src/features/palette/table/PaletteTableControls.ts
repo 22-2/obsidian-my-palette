@@ -6,6 +6,7 @@ import { emptyFileLabel } from "src/features/audit/noteEmptiness";
 import {
 	PaletteTableModel,
 	normalizePaletteTableState,
+	type PaletteTableLayout,
 	type PaletteTableColumnSetId,
 	type PaletteTableRow,
 	type PaletteTableState,
@@ -122,6 +123,15 @@ export class PaletteTableControls extends Component {
 
 	getState(): PaletteTableState {
 		return { displayMode: "table", ...structuredClone(this.model.state) };
+	}
+
+	getColumnSorting(): PaletteTableLayout["sorting"] {
+		return structuredClone(this.model.sorting);
+	}
+
+	setColumnSorting(sorting: PaletteTableLayout["sorting"]): void {
+		this.model.setSorting(sorting);
+		this.changed();
 	}
 
 	getSort(): PaletteSort | undefined {

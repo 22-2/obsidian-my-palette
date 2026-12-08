@@ -32,6 +32,9 @@ vi.mock("src/features/palette/actions/propertyEditMenu", () => ({
 vi.mock("src/features/palette/actions/bookmarkMenu", () => ({
 	addBookmarkMenuItems: vi.fn(),
 }));
+vi.mock("src/ui/selectionModal", () => ({
+	openSelectionModal: vi.fn(),
+}));
 vi.mock("src/features/palette/actions/fileMoveMenu", () => ({
 	addFileMoveMenuItem: vi.fn(),
 }));

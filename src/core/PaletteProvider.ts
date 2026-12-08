@@ -4,6 +4,7 @@ import type {
 	PaletteMode,
 	PaletteResult,
 	GitCommitResult,
+	AuditKind,
 } from "src/core/results";
 
 export interface PaletteSearchRequest {
@@ -12,6 +13,7 @@ export interface PaletteSearchRequest {
 	signal?: AbortSignal;
 	everythingScope?: EverythingScope;
 	includeIgnored?: boolean;
+	auditKind?: AuditKind;
 	/** Optional fixed origin used by persistent related-note searches. */
 	sourceFile?: TFile;
 	/** Several notes at once, for the modes that can list or edit them together (Properties). */

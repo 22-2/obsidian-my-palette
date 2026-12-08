@@ -46,6 +46,7 @@ async function resolveMocTarget(
 		result.mode === "tag" ||
 		result.mode === "audit" ||
 		result.mode === "search-history" ||
+		result.mode === "saved-search" ||
 		result.mode === "mode-entry"
 	)
 		return undefined;

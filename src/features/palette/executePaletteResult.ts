@@ -40,7 +40,12 @@ export async function executePaletteResult(
 	options: PaletteResultExecutionOptions,
 ): Promise<void> {
 	// これらはホストが実行の前に処理する。ワークスペースではなく、パレットを変えるため。
-	if (result.mode === "search-history" || result.mode === "mode-entry") return;
+	if (
+		result.mode === "search-history" ||
+		result.mode === "mode-entry" ||
+		result.mode === "saved-search"
+	)
+		return;
 	if (result.mode === "git") {
 		if (action === "primary" && result.kind === "file") {
 			try {

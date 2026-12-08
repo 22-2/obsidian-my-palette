@@ -38,6 +38,7 @@ import { logger, setDebugLogging } from "src/core/logger";
 import { t } from "src/i18n";
 import { HomeItems } from "src/features/palette/homeItems";
 import { BookmarkPins } from "src/features/search/bookmark/bookmarkPins";
+import { SavedSearches } from "src/features/palette/SavedSearches";
 
 export default class MyPalettePlugin extends Plugin {
 	settings: MyPaletteSettings = DEFAULT_SETTINGS;
@@ -84,6 +85,7 @@ export default class MyPalettePlugin extends Plugin {
 	recentTagStore!: RecentTagStore;
 	homeItems!: HomeItems;
 	bookmarkPins!: BookmarkPins;
+	readonly savedSearches = new SavedSearches(this);
 	readonly paletteOpener = new PaletteOpener(this.app, this);
 
 	async onload(): Promise<void> {
@@ -120,6 +122,7 @@ export default class MyPalettePlugin extends Plugin {
 			settings: () => this.settings,
 			fileUsageHistory: this.fileUsageHistory,
 			bookmarkPins: this.bookmarkPins,
+			savedSearches: this.savedSearches,
 		});
 		this.fileProvider = providers.fileProvider;
 		this.commandProvider = providers.commandProvider;

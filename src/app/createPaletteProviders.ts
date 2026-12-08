@@ -23,6 +23,7 @@ import {
 } from "src/features/search/excludedFolders";
 import type { FileUsageScoreSource } from "src/features/search/file/fileUsageHistory";
 import type { BookmarkPinSource } from "src/features/search/bookmark/bookmarkPins";
+import type { SavedSearches } from "src/features/palette/SavedSearches";
 
 export interface PaletteProviderInstances {
 	fileProvider: FileProvider;
@@ -55,6 +56,7 @@ interface ProviderFactoryOptions {
 	fileUsageHistory?: FileUsageScoreSource;
 	/** ブックマークのモードが、ピン留め済みの行に印を付けるために引く。 */
 	bookmarkPins?: BookmarkPinSource;
+	savedSearches: SavedSearches;
 }
 
 /**
@@ -117,6 +119,7 @@ export function createPaletteProviders(
 			link: relatedFileProvider,
 			backlink: relatedFileProvider,
 			bookmark: bookmarkProvider,
+			"saved-search": options.savedSearches,
 			smart: smartConnectionProvider,
 			tab: tabProvider,
 			plugin: pluginProvider,

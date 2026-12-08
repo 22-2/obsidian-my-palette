@@ -19,6 +19,7 @@ export type SearchHistoryCategory =
 	| "file"
 	| "command"
 	| "bookmark"
+	| "saved-search"
 	| "smart"
 	| "tab"
 	| "plugin"

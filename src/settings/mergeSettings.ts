@@ -283,6 +283,15 @@ function normalizeModes(source: Record<string, unknown>): ModeSettingsMap {
 	if (!rawModes.notes) {
 		modes.notes.alias = unusedAlias("n", "notes", "notes", modeIds, modes);
 	}
+	if (!rawModes["saved-searches"]) {
+		modes["saved-searches"].alias = unusedAlias(
+			DEFAULT_SETTINGS.modes["saved-searches"].alias,
+			"saved-searches",
+			"saved-searches",
+			modeIds,
+			modes,
+		);
+	}
 	// プラグインは他のモードより後に来た。保存された独自のエイリアスがぶつかるなら、
 	// 新しいモードを空いている代わりのエイリアスへ移す。
 	if (!rawModes.plugins) {

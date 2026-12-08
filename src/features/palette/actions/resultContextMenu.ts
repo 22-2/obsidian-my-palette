@@ -9,6 +9,7 @@ import {
 } from "src/features/moc-relateds/mocInsertion";
 import { isAuditResult, populateAuditMenu } from "src/features/palette/actions/auditMenu";
 import { addBookmarkMenuItems } from "src/features/palette/actions/bookmarkMenu";
+import { addSavedSearchResultActions } from "src/features/palette/actions/savedSearchMenu";
 import { addBulkRenameMenuItem } from "src/features/palette/actions/bulkRenameMenu";
 import { addCanvasInsertMenuItem } from "src/features/palette/actions/canvasInsertMenu";
 import { addFileDeleteMenuItem } from "src/features/palette/actions/fileDeleteMenu";
@@ -141,6 +142,15 @@ export function populatePaletteResultMenu({
 	// タブの結果は独自のメニューを持つ。1回の検索は1つのモードの結果しか作らないので、
 	// 種類の混ざった選択は起こらない。
 	const targets = selectedItems.length > 1 ? selectedItems : [result];
+	if (result.mode === "saved-search") {
+		addSavedSearchResultActions(
+			menu,
+			plugin,
+			result.search,
+			() => void activate("primary", result),
+		);
+		return;
+	}
 	if (isBookmarkGroupResult(result)) {
 		// Why: グループにはファイルの操作が無い。中へ入る操作と、ブックマークの名前変更・移動・削除だけを出す。
 		addMenuAction(menu, MENU_ACTIONS.open, () => void activate("primary", result));

@@ -2,6 +2,7 @@ import type { TFile } from "obsidian";
 import { auditPlaceholder } from "src/features/audit/auditKinds";
 import {
 	supportsIncludeIgnored,
+	usesSourceNote,
 	type EverythingScope,
 	type PaletteMode,
 	type PaletteResult,
@@ -10,6 +11,7 @@ import {
 	type AuditKind,
 } from "src/core/results";
 import type MyPalettePlugin from "src/main";
+import type { SavedSearchState } from "src/core/savedSearches";
 import { getSearchHistoryCategory } from "src/features/palette/inputParser";
 import {
 	availableModes,
@@ -108,6 +110,8 @@ export interface PaletteSearchSessionOptions {
 	onStateChange?: (state: PaletteSearchState) => void;
 	/** モーダルのホストは、連携の設定が変わったときに、自分の候補の一覧を更新する。 */
 	onModesChange?: () => void;
+	/** 候補の描画をホストが管理する場合、プロバイダーの更新後もホストから検索を始める。 */
+	onProviderChange?: () => void;
 }
 
 /**
@@ -128,11 +132,14 @@ export class PaletteSearchSession {
 	private sourceFile?: TFile;
 	private readonly sourceFiles?: readonly TFile[];
 	private readonly onStateChange?: (state: PaletteSearchState) => void;
+	private readonly onProviderChange?: () => void;
 	private state: PaletteSearchState;
 	private readonly stopReadinessUpdates: () => void;
 	/** 今のモードのプロバイダーの購読。結果が裏で変わったら、古い行を残したまま検索し直す。 */
 	private watched?: { provider: PaletteProvider; stop: () => void };
 	private readonly sortingByMode = new Map<PaletteSortMode, PaletteSort>();
+	private savedAuditKind?: AuditKind;
+	private savedSources?: readonly TFile[];
 	private unsortedResults: PaletteResult[] = [];
 
 	constructor(
@@ -148,6 +155,7 @@ export class PaletteSearchSession {
 			modeEntries = false,
 			onStateChange,
 			onModesChange,
+			onProviderChange,
 		}: PaletteSearchSessionOptions = {},
 	) {
 		this.listsModes = modeEntries;
@@ -160,6 +168,7 @@ export class PaletteSearchSession {
 		this.sourceFile = sourceFile;
 		this.sourceFiles = sourceFiles;
 		this.onStateChange = onStateChange;
+		this.onProviderChange = onProviderChange;
 		const parsed = this.parse(initialInput, includeIgnored);
 		this.state = {
 			input: initialInput,
@@ -186,6 +195,8 @@ export class PaletteSearchSession {
 
 	/** Home からモードに入る。入力にはクエリだけが残る。 */
 	enterMode(modeId: PaletteModeId | "other", query = ""): void {
+		this.savedAuditKind = undefined;
+		this.savedSources = undefined;
 		this.navigation.length = 0;
 		this.route = modeId === "other" ? { kind: "other" } : { kind: "mode", modeId };
 		if (modeId !== "other") this.plugin.homeItems?.record(`mode:${modeId}`);
@@ -195,6 +206,8 @@ export class PaletteSearchSession {
 
 	/** モードを抜け、空の Home に戻る。 */
 	returnToHome(): void {
+		this.savedAuditKind = undefined;
+		this.savedSources = undefined;
 		this.navigation.length = 0;
 		this.route = { kind: "home" };
 		this.pendingBookmarkResume = false;
@@ -264,6 +277,70 @@ export class PaletteSearchSession {
 		return this.state.input;
 	}
 
+	get auditKind(): AuditKind {
+		return this.savedAuditKind ?? this.plugin.settings.audit.kind;
+	}
+
+	clearSavedAuditKind(): void {
+		this.savedAuditKind = undefined;
+	}
+
+	get savedSourceFiles(): readonly TFile[] | undefined {
+		return this.savedSources;
+	}
+
+	captureSavedSearch(
+		sorting = this.getSorting(),
+		tableSorting?: SavedSearchState["tableSorting"],
+	): SavedSearchState | undefined {
+		const { input: query, includeIgnored, route, mode } = this.state;
+		if (route.kind === "other" || (route.kind === "mode" && route.page)) return undefined;
+		const modeId = route.kind === "mode" ? route.modeId : "notes";
+		if (modeId === "saved-searches") return undefined;
+		if (route.kind === "home" && !query.trim() && !includeIgnored && !sorting) return undefined;
+		return {
+			modeId,
+			query,
+			includeIgnored,
+			sorting,
+			tableSorting,
+			auditKind: modeId === "audit" ? this.auditKind : undefined,
+			sourcePaths: usesSourceNote(mode) ? this.currentSourcePaths() : undefined,
+		};
+	}
+
+	private currentSourcePaths(): string[] | undefined {
+		const sources = this.savedSources ?? this.sourceFiles;
+		if (sources?.length) return sources.map(({ path }) => path);
+		const source = this.sourceFile ?? this.plugin.app.workspace.getActiveFile();
+		if (source) return [source.path];
+	}
+
+	/** 保存時のエイリアスは使わず、準備ができているモードにだけ戻す。 */
+	activateSavedSearch(search: SavedSearchState, applySorting = true): string | undefined {
+		const { modeId, query, includeIgnored, sorting, auditKind } = search;
+		const modes = availableModes(
+			this.plugin.settings,
+			this.plugin.integrationAvailability.current,
+		);
+		if (modeId !== "notes" && !modes[modeId].enabled) return t("savedSearches.unavailable");
+		const sources = search.sourcePaths?.map((path) =>
+			this.plugin.app.vault.getFileByPath(path),
+		);
+		if (sources?.some((file) => !file)) return t("savedSearches.sourceUnavailable");
+		this.enterMode(modeId, query);
+		// 保存した最上位の検索を、最後に開いたブックマークのグループへ移さない。
+		this.pendingBookmarkResume = false;
+		this.setIgnoredScope(includeIgnored);
+		this.savedAuditKind = auditKind;
+		this.savedSources = sources?.filter((file): file is TFile => file != null);
+		const { mode } = getPaletteMode(modeId);
+		if (isPaletteSortableMode(mode)) {
+			if (applySorting && sorting) this.sortingByMode.set(mode, sorting);
+			else this.sortingByMode.delete(mode);
+		}
+	}
+
 	getSorting(): PaletteSort | undefined {
 		return isPaletteSortableMode(this.state.mode)
 			? this.sortingByMode.get(this.state.mode)
@@ -297,6 +374,7 @@ export class PaletteSearchSession {
 	setSourceFile(sourceFile?: TFile): void {
 		if (this.sourceFile?.path === sourceFile?.path) return;
 		this.sourceFile = sourceFile;
+		if (this.savedSources) return;
 		if (
 			this.state.mode === "link" ||
 			this.state.mode === "backlink" ||
@@ -360,8 +438,9 @@ export class PaletteSearchSession {
 						signal: this.controller.signal,
 						everythingScope: this.scopeOf(parsed),
 						includeIgnored,
-						sourceFile: this.sourceFile,
-						sourceFiles: this.sourceFiles,
+						auditKind: this.savedAuditKind,
+						sourceFile: this.savedSources?.[0] ?? this.sourceFile,
+						sourceFiles: this.savedSources ?? this.sourceFiles,
 						gitCommit:
 							this.route.kind === "mode" && this.route.page?.kind === "git-commit"
 								? this.route.page.commit
@@ -470,7 +549,9 @@ export class PaletteSearchSession {
 		this.watched = undefined;
 		if (!provider?.subscribe) return;
 		const stop = provider.subscribe(() => {
-			if (!this.disposed) void this.search(this.state.input, { keepResults: true });
+			if (this.disposed) return;
+			if (this.onProviderChange) this.onProviderChange();
+			else void this.search(this.state.input, { keepResults: true });
 		});
 		this.watched = { provider, stop };
 	}

@@ -37,6 +37,38 @@ async function host() {
 	return { plugin, file, recordSearch };
 }
 
+it("保存した検索を、現在のエイリアスや監査の既定値に関わらず読み直す", async () => {
+	const { plugin } = await host();
+	const search = vi.fn().mockResolvedValue([]);
+	plugin.providers.audit = { search };
+	const session = new PaletteSearchSession(plugin);
+	await session.search("a draft");
+	session.setIgnoredScope(true);
+	await session.search();
+	const saved = session.captureSavedSearch();
+	expect(saved).toMatchObject({
+		modeId: "audit",
+		query: "draft",
+		includeIgnored: true,
+		auditKind: "orphaned-files",
+	});
+	session.returnToHome();
+	plugin.settings.modes.audit.alias = "vault-audit";
+	plugin.settings.audit.kind = "empty-folders";
+	expect(session.activateSavedSearch(saved!)).toBeUndefined();
+	await session.search();
+	expect(search).toHaveBeenLastCalledWith(
+		expect.objectContaining({
+			mode: "audit",
+			query: "draft",
+			includeIgnored: true,
+			auditKind: "orphaned-files",
+		}),
+	);
+	expect(plugin.settings.audit.kind).toBe("empty-folders");
+	session.dispose();
+});
+
 describe("ホームセクション", () => {
 	it("ピンと最近開いたモード・ファイルを同じ一覧に並べる", async () => {
 		const { plugin } = await host();

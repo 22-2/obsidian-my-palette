@@ -353,6 +353,7 @@ export const DEFAULT_SETTINGS: MyPaletteSettings = {
 		backlinks: { alias: "b", enabled: true },
 		headings: { alias: "h", enabled: true },
 		bookmarks: { alias: "bk", enabled: true },
+		"saved-searches": { alias: "ss", enabled: true },
 		smart: { alias: "sc", enabled: true },
 		tabs: { alias: "t", enabled: true },
 		plugins: { alias: "p", enabled: true },

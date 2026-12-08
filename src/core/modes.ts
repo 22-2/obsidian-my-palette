@@ -85,6 +85,15 @@ export const PALETTE_MODES: readonly PaletteModeDefinition[] = [
 		placeholder: t("mode.bookmarks.placeholder"),
 	},
 	{
+		id: "saved-searches",
+		mode: "saved-search",
+		englishName: "Saved searches",
+		title: t("savedSearches.title"),
+		subtitle: "My Palette",
+		icon: ICONS.savedSearch,
+		placeholder: t("savedSearches.placeholder"),
+	},
+	{
 		id: "smart",
 		mode: "smart",
 		englishName: "Related notes",

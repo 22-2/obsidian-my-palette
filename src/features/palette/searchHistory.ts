@@ -22,6 +22,7 @@ export const PALETTE_HISTORY_CATEGORIES: readonly SearchHistoryCategory[] = [
 	"file",
 	"command",
 	"bookmark",
+	"saved-search",
 	"smart",
 	"tab",
 	"plugin",
@@ -55,6 +56,7 @@ function isSearchHistoryCategory(value: unknown): value is SearchHistoryCategory
 		value === "file" ||
 		value === "command" ||
 		value === "bookmark" ||
+		value === "saved-search" ||
 		value === "smart" ||
 		value === "tab" ||
 		value === "plugin" ||
@@ -283,6 +285,8 @@ function historyCategoryMode(category: SearchHistoryCategory): PaletteModeId | u
 			return "commands";
 		case "bookmark":
 			return "bookmarks";
+		case "saved-search":
+			return "saved-searches";
 		case "smart":
 			return "smart";
 		case "tab":

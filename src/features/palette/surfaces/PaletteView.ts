@@ -1,4 +1,4 @@
-import { ItemView, Menu, Scope, TFile, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Notice, Scope, TFile, type WorkspaceLeaf } from "obsidian";
 import { PaletteMenu } from "src/ui/paletteMenu";
 import { showMenuAtEvent } from "src/ui/menus";
 import { homeItemId } from "src/features/palette/homeItems";
@@ -36,6 +36,7 @@ import { openPaletteResultInBackground } from "src/features/palette/backgroundRe
 import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
 import { addGitMatchViewAction } from "src/features/palette/actions/gitMatchView";
+import { addSaveSearchAction } from "src/features/palette/actions/savedSearchMenu";
 import { renderSelectionItem } from "src/ui/selectionModal";
 import { SuggestionPanel, type SuggestionPanelResults } from "src/ui/suggestionPanel";
 import type { ActionKind } from "src/features/palette/resultActions";
@@ -431,7 +432,7 @@ export class PaletteView extends ItemView {
 					this.session.current.route.page?.kind === "git-commit"
 						? "git-files"
 						: this.session?.current.mode === "audit"
-							? this.plugin.settings.audit.kind
+							? this.session.auditKind
 							: "files",
 				onChange: (tableState) => {
 					// 同じクエリでも、別のペインでは並び順の優先度が違うことがある。
@@ -450,6 +451,7 @@ export class PaletteView extends ItemView {
 		);
 		this.auditKindChoice = createAuditKindChoice(this.plugin, () => {
 			if (!this.session) return;
+			this.session.clearSavedAuditKind();
 			this.renderState(this.session.current);
 			void this.session.search(this.session.input);
 		});
@@ -486,7 +488,7 @@ export class PaletteView extends ItemView {
 			state,
 			this.session.modeAlias,
 			!this.tableView,
-			this.plugin.settings.audit.kind,
+			this.session.auditKind,
 		);
 		this.panel.updatePlaceholder(chrome.placeholder);
 		this.panel.setModeChip(chrome.chip);
@@ -495,7 +497,7 @@ export class PaletteView extends ItemView {
 		this.panel.setAttribute("data-everything-scope", state.everythingScope);
 		this.updateSortStatus();
 		syncIgnoredToggle(this.ignoredToggle, state.mode);
-		syncAuditKindChoice(this.auditKindChoice, state.mode, this.plugin.settings.audit.kind);
+		syncAuditKindChoice(this.auditKindChoice, state.mode, this.session.auditKind);
 		syncBookmarkViewChoice(
 			this.bookmarkViewChoice,
 			state.mode,
@@ -561,18 +563,20 @@ export class PaletteView extends ItemView {
 			this.panel?.updateFooterText(message ?? "");
 			return;
 		}
-		const source = this.sourcePath ?? t("view.noActiveNote");
+		const savedSources = this.session?.savedSourceFiles;
+		const source = savedSources?.[0]?.path ?? this.sourcePath ?? t("view.noActiveNote");
 		const suffix = message ? ` · ${message}` : "";
 		// Why: ピン留めには専用のボタンがないので、フッターが示す必要があるのはピン留めの状態だけ。
 		// ピン留めされていない元のノートは、アクティブなノートに従う。
 		this.panel?.updateFooterText(
-			`${t("view.source", { source })}${suffix}`,
-			this.sourcePinned ? "pin" : undefined,
+			`${savedSources && savedSources.length > 1 ? t("palette.source.notes", { count: savedSources.length }) : t("view.source", { source })}${suffix}`,
+			this.sourcePinned || savedSources ? "pin" : undefined,
 		);
 	}
 
 	private async focusSourceNote(): Promise<void> {
-		const file = this.leafTracker.sourceFile(this.sourcePath);
+		const file =
+			this.session?.savedSourceFiles?.[0] ?? this.leafTracker.sourceFile(this.sourcePath);
 		if (!file) return;
 		const leaf = this.leafTracker.findTargetLeaf(file.path);
 		if (leaf && this.leafTracker.fileOf(leaf)?.path === file.path) {
@@ -590,6 +594,7 @@ export class PaletteView extends ItemView {
 	}
 
 	private showSourceMenu(event: MouseEvent): void {
+		if (this.session?.savedSourceFiles) return;
 		this.activeMenu?.close();
 		const menu = new PaletteMenu();
 		this.activeMenu = menu;
@@ -686,6 +691,14 @@ export class PaletteView extends ItemView {
 			focusInput: () => this.panel?.focusSearchInput(),
 			getSwitches: () => this.panel?.switchList ?? [],
 			populateActions: (menu) => {
+				addSaveSearchAction(
+					menu,
+					this.plugin,
+					this.session?.captureSavedSearch(
+						this.tableControls?.getSort(),
+						this.tableControls?.getColumnSorting(),
+					),
+				);
 				this.populateBookmarkActions(menu);
 				if (this.session)
 					addGitMatchViewAction(
@@ -768,6 +781,24 @@ export class PaletteView extends ItemView {
 		}
 		if (!this.session || !this.panel || result.mode === "search-history") {
 			if (result.mode === "search-history") this.applySearchHistory(result);
+			return;
+		}
+		if (result.mode === "saved-search") {
+			if (action !== "primary") return;
+			const { sorting, tableSorting } = result.search;
+			// 作成日時と最近開いた順は表の列にないので、検索セッション側で並べ替える。
+			const tableSorts =
+				this.tableControls && sorting?.key !== "created" && sorting?.key !== "recent";
+			const error = this.session.activateSavedSearch(result.search, !tableSorts);
+			if (error) {
+				new Notice(error);
+				return;
+			}
+			this.ignoredToggle?.set(result.search.includeIgnored);
+			this.updateInput(result.search.query, "end", { syncPanel: true });
+			if (tableSorting) this.tableControls?.setColumnSorting(tableSorting);
+			else this.tableControls?.setSort(sorting);
+			this.panel.focusSearchInput();
 			return;
 		}
 		if (result.mode === "git" && result.kind === "commit" && action === "primary") {
