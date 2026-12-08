@@ -112,6 +112,7 @@ PaletteとSelectorの総称として新しい名詞は作らない。両方を�
 | Backlinks      | `b`        | Open backlink list          |
 | Headings       | `h`        | Open heading list           |
 | Bookmarks      | `bk`       | Open bookmark list          |
+| Saved searches | `ss`       | —                           |
 | Related notes  | `sc`       | Open Smart Connections list |
 | Tabs           | `t`        | Open tab list               |
 | Plugins        | `p`        | Open plugin list            |
@@ -123,6 +124,7 @@ PaletteとSelectorの総称として新しい名詞は作らない。両方を�
 - コマンド名には「command」を入れられない(Obsidianのlint)ので、コマンド一覧だけは、モード名「Commands」とコマンド名「Open run list」が対応する。
 - Everythingは1つのモード。Obsidian-excludedがOFFならObsidianで利用できる設定済み拡張子のファイル、ONなら保管庫フォルダー内の全ファイルを検索する。従来のVault notesとAll vault filesを統合し、`esdir`は保存済み履歴の読み取りだけで扱う。
 - `sn`は`sc`と先頭が同じだが、エイリアスは`alias + Space`で照合するので共存できる。
+- Saved searchesの日本語名は「保存した検索」。検索条件を名前付きで保存し、My Paletteの元の検索モードで呼び出す。
 - Vault auditは保管庫の片付けに要るものを一覧にする。列が多いので、Open vault audit listはTable paletteで開く。種類と識別子は下の「Vault audit」の節。
 - Propertiesは現在のノートのプロパティを検索して編集する。Property value inputは、候補を選ぶSelectorではなく値を打つ入力欄なので、識別子`property-value-input`で範囲を分けず、ショートカットの範囲には入れない(Selectorの名前には`selector`を付けない)。
 
