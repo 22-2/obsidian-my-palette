@@ -21,6 +21,7 @@ export const ICONS = {
 	hide: "eye-off",
 	openNewPalette: "plus",
 	moveToSidebar: "panel-right",
+	moveToCenter: "panel-top",
 
 	// 実行と確認
 	run: "play",

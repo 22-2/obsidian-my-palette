@@ -18,6 +18,7 @@ import {
 import type { PaletteTableState } from "src/features/palette/table/paletteTableModel";
 
 export interface NewPaletteViewOptions {
+	location?: "center" | "sidebar";
 	input?: string;
 	fixedMode?: FixedPaletteMode;
 	sourcePath?: string;
@@ -96,13 +97,14 @@ export class PaletteOpener {
 			includeIgnored = false,
 			tableState,
 			viewType = PALETTE_VIEW_TYPE,
+			location,
 			route,
 			navigation,
 		} = options;
 		// Why: 表の複製には新しい中央のタブが要る。一覧のパレットは、同時に検索できるよう
 		// 右サイドバーのペインをそれぞれ独立に持つ。
 		const leaf =
-			viewType === PALETTE_TABLE_VIEW_TYPE
+			location === "center" || viewType === PALETTE_TABLE_VIEW_TYPE
 				? this.app.workspace.getLeaf("tab")
 				: this.app.workspace.getRightLeaf(false);
 		if (!leaf) return;

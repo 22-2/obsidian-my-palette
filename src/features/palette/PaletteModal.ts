@@ -188,6 +188,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			},
 			focusInput: () => this.focusSearchInput(),
 			moveToSidebar: () => this.moveToSidebar(),
+			moveToCenter: () => this.moveToSidebar("center"),
 			getSwitches: () => this.switches,
 			populateActions: (menu) => {
 				addSaveSearchAction(menu, this.plugin, this.session.captureSavedSearch());
@@ -454,7 +455,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.inputEl.setSelectionRange(input.length, input.length);
 	}
 
-	private moveToSidebar(): void {
+	private moveToSidebar(location?: "center"): void {
 		// Why: 閉じる前に、いまの検索と Obsidian の除外ファイルのオプションをコピーする。エイリアス付きの
 		// 入力にはモードが含まれるので、新しいペインは同じモードに入り直す。
 		// 新しいペインは、ほかのサイドバーのパレットを置き換えずに、この検索を残す。
@@ -467,6 +468,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		void this.plugin.paletteOpener.openNewPaletteView({
 			input,
 			includeIgnored,
+			...(location ? { location } : {}),
 			...(route ? { route, navigation } : {}),
 		});
 	}

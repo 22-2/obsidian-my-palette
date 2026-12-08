@@ -53,6 +53,7 @@ interface PaletteHistoryControlsOptions {
 	apply: (result: Extract<PaletteResult, { mode: "search-history" }>) => void;
 	/** 現在の検索をサイドバーのペインへ移せるのは、モーダルのホストだけ。 */
 	moveToSidebar?: () => void;
+	moveToCenter?: () => void;
 	/** セレクターのホストは、自分の候補に働く操作だけを渡す。 */
 	populateActions?: (menu: PaletteMenu, event: MouseEvent) => void;
 	showHelp?: () => void;
@@ -339,6 +340,10 @@ export class PaletteHistoryControls {
 		if (moveToSidebar)
 			menu.addItem((item) =>
 				withAction(item, MENU_ACTIONS.moveToRightSidebar).onClick(moveToSidebar),
+			);
+		if (this.options.moveToCenter)
+			menu.addItem((item) =>
+				withAction(item, MENU_ACTIONS.moveToCenter).onClick(this.options.moveToCenter!),
 			);
 		this.options.populateActions?.(menu, event);
 		menu.addSeparator();

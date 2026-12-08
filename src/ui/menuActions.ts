@@ -201,6 +201,11 @@ export const MENU_ACTIONS = {
 		icon: ICONS.moveToSidebar,
 		id: "move-to-right-sidebar",
 	},
+	moveToCenter: {
+		title: t("menu.moveToCenter"),
+		icon: ICONS.moveToCenter,
+		id: "move-to-center",
+	},
 	help: { title: t("menu.help"), icon: ICONS.help, id: "help" },
 } as const satisfies Record<string, MenuAction>;
 

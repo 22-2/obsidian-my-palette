@@ -460,6 +460,7 @@
 	"menu.foldKana": "ひらがなとカタカナを区別しない",
 	"menu.openableFilesOnly": "Obsidian で開けないファイルを隠す",
 	"menu.moveToRightSidebar": "右サイドバーへ移動",
+	"menu.moveToCenter": "中央へ移動",
 	"menu.help": "ヘルプ",
 	"hotkey.disabled": "無効",
 	"hotkey.hidePreview.name": "パレットまたはセレクターを隠す",

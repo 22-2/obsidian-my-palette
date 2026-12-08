@@ -77,6 +77,7 @@ test("moves the current modal search into a fresh sidebar pane", async ({ obsidi
 		t("palette.ignored.label"),
 		t("menu.openableFilesOnly"),
 		t("menu.moveToRightSidebar"),
+		t("menu.moveToCenter"),
 		t("savedSearches.save"),
 		t("menu.openPluginSettings"),
 		t("menu.help"),
@@ -95,6 +96,18 @@ test("moves the current modal search into a fresh sidebar pane", async ({ obsidi
 	await expect(
 		menuItems(page).filter({ hasText: new RegExp(`^${t("menu.moveToRightSidebar")}$`) }),
 	).toHaveCount(0);
+});
+
+test("moves the current modal search into a central tab", async ({ obsidian }) => {
+	const page = await openPaletteWith(obsidian, "alpha");
+	await page.locator(".my-palette-suggest-modal .my-palette-options-button").click();
+	await menuItems(page)
+		.filter({ hasText: t("menu.moveToCenter") })
+		.click();
+	await expect(page.locator(MODAL_INPUT)).toHaveCount(0);
+	const center = page.locator(".workspace-split.mod-root .my-palette-view");
+	await expect(center.locator(".prompt-input")).toHaveValue("alpha");
+	await expect(center.locator(".suggestion-item")).toContainText("Alpha plan");
 });
 
 test("the highlight option is not offered in the palette and works in a selector", async ({
