@@ -62,36 +62,6 @@ export async function listCommits(root: string, signal?: AbortSignal): Promise<G
 	return commits;
 }
 
-/** 指定したパスに変更があるコミットを、通常の履歴と同じ参照の範囲から探す。 */
-export async function listCommitsForPath(
-	root: string,
-	pattern: string,
-	signal?: AbortSignal,
-): Promise<Set<string>> {
-	const output = await git(
-		root,
-		[
-			"log",
-			"--branches",
-			"--remotes",
-			"--tags",
-			"HEAD",
-			"--full-history",
-			"-m",
-			"--format=%H",
-			"--",
-			`*${pattern}*`,
-		],
-		signal,
-	);
-	return new Set(
-		output
-			.toString("utf8")
-			.split(/\r?\n/)
-			.filter((hash) => HASH.test(hash)),
-	);
-}
-
 /** 差分に一致するパスをコミットごとに返す。マージは各親との差分を合わせる。 */
 export async function listChangedPaths(
 	root: string,

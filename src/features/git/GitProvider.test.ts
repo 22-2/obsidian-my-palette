@@ -5,7 +5,6 @@ import { GitProvider } from "src/features/git/GitProvider";
 import {
 	listChanges,
 	listCommits,
-	listCommitsForPath,
 	listChangedPaths,
 	type GitCommit,
 } from "src/features/git/gitClient";
@@ -15,7 +14,6 @@ vi.mock("src/features/git/gitRepository", () => ({ repositoryRoot: vi.fn() }));
 vi.mock("src/features/git/gitClient", () => ({
 	listCommits: vi.fn(),
 	listChanges: vi.fn(),
-	listCommitsForPath: vi.fn(),
 	listChangedPaths: vi.fn(),
 }));
 
@@ -120,14 +118,14 @@ describe("GitProvider", () => {
 	});
 	it("中断されたファイル検索はキャッシュしない", async () => {
 		vi.mocked(listCommits).mockResolvedValue([commit("a", "first")]);
-		let finish!: (value: Set<string>) => void;
-		vi.mocked(listCommitsForPath)
+		let finish!: (value: Map<string, Set<string>>) => void;
+		vi.mocked(listChangedPaths)
 			.mockReturnValueOnce(
 				new Promise((resolve) => {
 					finish = resolve;
 				}),
 			)
-			.mockResolvedValueOnce(new Set(["a".repeat(40)]));
+			.mockResolvedValueOnce(new Map([["a".repeat(40), new Set(["note.md"])]]));
 		const provider = new GitProvider({} as App);
 		const controller = new AbortController();
 		const pending = provider.search({
@@ -135,32 +133,31 @@ describe("GitProvider", () => {
 			query: "file:note",
 			signal: controller.signal,
 		});
-		await vi.waitFor(() => expect(listCommitsForPath).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(listChangedPaths).toHaveBeenCalledOnce());
 		controller.abort();
-		finish(new Set());
+		finish(new Map());
 		await expect(pending).rejects.toMatchObject({ name: "AbortError" });
 		expect(
 			(await provider.search({ mode: "git", query: "file:note" })).map(
 				(item) => item.primary,
 			),
 		).toEqual(["first"]);
-		expect(listCommitsForPath).toHaveBeenCalledTimes(2);
+		expect(listChangedPaths).toHaveBeenCalledTimes(2);
 	});
 	it("file 条件の結果を再利用し、ほかの条件と組み合わせる", async () => {
 		vi.mocked(listCommits).mockResolvedValue([commit("a", "first"), commit("b", "second")]);
-		vi.mocked(listCommitsForPath).mockResolvedValue(new Set(["b".repeat(40)]));
+		vi.mocked(listChangedPaths).mockResolvedValue(
+			new Map([["b".repeat(40), new Set(["docs/note.md"])]]),
+		);
 		const provider = new GitProvider({} as App);
-		expect(
-			(await provider.search({ mode: "git", query: "file:note message:second" })).map(
-				(item) => item.primary,
-			),
-		).toEqual(["second"]);
-		expect(
-			(await provider.search({ mode: "git", query: "!file:note" })).map(
-				(item) => item.primary,
-			),
-		).toEqual(["first"]);
-		expect(listCommitsForPath).toHaveBeenCalledTimes(1);
+		const results = await provider.search({ mode: "git", query: "file:note message:second" });
+		expect(results.map((item) => item.primary)).toEqual(["second"]);
+		expect((results[0] as GitCommitResult).matchedPaths).toEqual(["docs/note.md"]);
+		const negative = await provider.search({ mode: "git", query: "!file:note" });
+		expect(negative.map((item) => item.primary)).toEqual(["first"]);
+		expect((negative[0] as GitCommitResult).matchedPaths).toBeUndefined();
+		expect(listChangedPaths).toHaveBeenCalledTimes(1);
+		expect(listChangedPaths).toHaveBeenCalledWith("root", { file: "note" }, undefined);
 	});
 	it("reuses recent history while typing without reloading it", async () => {
 		vi.mocked(listCommits).mockResolvedValueOnce([commit("a", "first")]);

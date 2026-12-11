@@ -67,7 +67,7 @@ describe("Git の検索構文", () => {
 		expect(find("!<change:笑った file:a.md>")).toEqual(["def456", "fed789"]);
 		expect(find("change:笑った !file:a.md")).toEqual([]);
 	});
-	it("一致した OR の枝の肯定 change のファイルだけを返す", () => {
+	it("一致した OR の枝の肯定 change と file のファイルを返す", () => {
 		const paths = new Map([
 			[
 				"change\0one",
@@ -91,6 +91,11 @@ describe("Git の検索構文", () => {
 		]);
 		expect(matches("!change:one")).toEqual([["fed789", undefined]]);
 		expect(matches("change:one change:two")).toEqual([["abc123", ["a.md", "b.md", "c.md"]]]);
+		expect(matches("file:md")).toEqual([["abc123", ["a.md", "b.md", "c.md"]]]);
+		expect(matches("file:md | author:Bob")).toEqual([
+			["abc123", ["a.md", "b.md", "c.md"]],
+			["def456", undefined],
+		]);
 	});
 	it("表示上の作者日付を両端を含めて比較する", () => {
 		expect(subjects("after:2026-01-01 before:2026-01-31")).toEqual(["fix menu", "add fix"]);

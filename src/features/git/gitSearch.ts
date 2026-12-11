@@ -75,10 +75,6 @@ function matchesNode(
 	}
 }
 
-export function gitFilePatterns(query: string): string[] {
-	return gitPatterns(query, "file");
-}
-
 export function gitPatterns(query: string, field: "file" | "change"): string[] {
 	const node = parseSearchQuery(query);
 	const collect = (part: QueryNode): string[] => {
@@ -169,21 +165,34 @@ function matchesWithChanges(
 			const all = [...changePaths, ...filePaths];
 			valid = [...all[0]].some((path) => all.every((set) => set.has(path)));
 		}
-		if (valid && hitPaths && changePaths.length) {
-			if (filePaths.length) {
-				const all = [...changePaths, ...filePaths];
-				for (const path of all[0])
-					if (all.every((set) => set.has(path))) hitPaths.add(path);
-			} else {
-				for (const set of changePaths) for (const path of set) hitPaths.add(path);
-			}
-		}
+		if (valid && hitPaths) collectHitPaths(hitPaths, changePaths, filePaths);
 		alternatives.push(valid);
 	}
 	return alternatives.length ? alternatives.some(Boolean) : undefined;
 }
 
-/** 条件を満たす枝の肯定の change: に限って、根拠となるファイルも返す。 */
+/**
+ * change: があれば、その行を含むファイル（file: もあれば同じファイル）を根拠にする。
+ * file: だけなら、どれかの file: に一致したファイルをすべて根拠にする。
+ */
+function collectHitPaths(
+	hitPaths: Set<string>,
+	changePaths: readonly ReadonlySet<string>[],
+	filePaths: readonly ReadonlySet<string>[],
+): void {
+	if (!changePaths.length) {
+		for (const set of filePaths) for (const path of set) hitPaths.add(path);
+		return;
+	}
+	if (!filePaths.length) {
+		for (const set of changePaths) for (const path of set) hitPaths.add(path);
+		return;
+	}
+	const all = [...changePaths, ...filePaths];
+	for (const path of all[0]) if (all.every((set) => set.has(path))) hitPaths.add(path);
+}
+
+/** 条件を満たす枝の肯定の change: と file: について、根拠となるファイルも返す。 */
 export function gitCommitMatches(
 	query: string,
 	commits: readonly GitCommit[],

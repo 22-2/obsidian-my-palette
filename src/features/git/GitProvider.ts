@@ -5,18 +5,12 @@ import { searchFuzzyQuery } from "src/core/fuzzyQuery";
 import {
 	listChanges,
 	listCommits,
-	listCommitsForPath,
 	listChangedPaths,
 	type GitChange,
 	type GitCommit,
 } from "src/features/git/gitClient";
 import { repositoryRoot } from "src/features/git/gitRepository";
-import {
-	filterGitCommits,
-	gitCommitMatches,
-	gitFilePatterns,
-	gitPatterns,
-} from "src/features/git/gitSearch";
+import { filterGitCommits, gitCommitMatches, gitPatterns } from "src/features/git/gitSearch";
 
 /** 読み込んでからこの時間内の履歴は、入力のたびに読み直さない。 */
 const HISTORY_FRESH_MS = 2_000;
@@ -28,7 +22,6 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 	private reloading = false;
 	/** コミットの変更ファイルは後から変わらないので、読み直さない。 */
 	private readonly changes = new Map<string, GitChange[]>();
-	private readonly fileSearches = new Map<string, ReadonlySet<string>>();
 	private readonly pathSearches = new Map<string, ReadonlyMap<string, ReadonlySet<string>>>();
 	private readonly listeners = new Set<() => void>();
 
@@ -93,61 +86,43 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 			}));
 		}
 		const commits = await this.commitsOf(root, signal);
-		const patterns = gitFilePatterns(query);
-		const files = new Map<string, ReadonlySet<string>>();
-		const changes = gitPatterns(query, "change");
-		if (changes.length) {
-			const conditions = [
-				...changes.map((value) => ({ kind: "change" as const, value })),
-				...patterns.map((value) => ({ kind: "file" as const, value })),
-			];
-			if (
-				conditions.some(
-					({ kind, value }) => !this.pathSearches.has(`${root}\0${kind}\0${value}`),
-				)
+		const conditions = [
+			...gitPatterns(query, "change").map((value) => ({ kind: "change" as const, value })),
+			...gitPatterns(query, "file").map((value) => ({ kind: "file" as const, value })),
+		];
+		if (!conditions.length) return this.commitResults(filterGitCommits(query, commits));
+		// file: だけなら軽いので待たない。change: は差分の全文を読むので、入力が落ち着くまで待つ。
+		if (
+			conditions.some(
+				({ kind, value }) =>
+					kind === "change" && !this.pathSearches.has(`${root}\0${kind}\0${value}`),
 			)
-				await waitForChangeInput(signal);
-			const paths = new Map<string, ReadonlyMap<string, ReadonlySet<string>>>();
-			for (const { kind, value } of conditions) {
-				const key = `${root}\0${kind}\0${value}`;
-				let matches = this.pathSearches.get(key);
-				if (!matches) {
-					matches = await listChangedPaths(
-						root,
-						kind === "file" ? { file: value } : { change: value },
-						signal,
-					);
-					if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-					if (this.history?.root === root && sameCommits(this.history.commits, commits)) {
-						this.pathSearches.set(key, matches);
-						const oldest = this.pathSearches.keys().next().value;
-						if (this.pathSearches.size > 20 && oldest !== undefined)
-							this.pathSearches.delete(oldest);
-					}
-				}
-				paths.set(`${kind}\0${value}`, matches);
-			}
-			return gitCommitMatches(query, commits, paths).map(({ commit, matchedPaths }) => ({
-				...this.commitResult(commit),
-				...(matchedPaths ? { matchedPaths } : {}),
-			}));
-		}
-		for (const pattern of patterns) {
-			const key = `${root}\0${pattern}`;
-			let matches = this.fileSearches.get(key);
+		)
+			await waitForChangeInput(signal);
+		const paths = new Map<string, ReadonlyMap<string, ReadonlySet<string>>>();
+		for (const { kind, value } of conditions) {
+			const key = `${root}\0${kind}\0${value}`;
+			let matches = this.pathSearches.get(key);
 			if (!matches) {
-				matches = await listCommitsForPath(root, pattern, signal);
+				matches = await listChangedPaths(
+					root,
+					kind === "file" ? { file: value } : { change: value },
+					signal,
+				);
 				if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 				if (this.history?.root === root && sameCommits(this.history.commits, commits)) {
-					this.fileSearches.set(key, matches);
-					const oldest = this.fileSearches.keys().next().value;
-					if (this.fileSearches.size > 20 && oldest !== undefined)
-						this.fileSearches.delete(oldest);
+					this.pathSearches.set(key, matches);
+					const oldest = this.pathSearches.keys().next().value;
+					if (this.pathSearches.size > 20 && oldest !== undefined)
+						this.pathSearches.delete(oldest);
 				}
 			}
-			files.set(pattern, matches);
+			paths.set(`${kind}\0${value}`, matches);
 		}
-		return this.commitResults(filterGitCommits(query, commits, files));
+		return gitCommitMatches(query, commits, paths).map(({ commit, matchedPaths }) => ({
+			...this.commitResult(commit),
+			...(matchedPaths ? { matchedPaths } : {}),
+		}));
 	}
 
 	private commitResults(commits: readonly GitCommit[]): GitCommitResult[] {
@@ -191,7 +166,6 @@ export class GitProvider implements PaletteProvider<GitCommitResult | GitFileRes
 					const previous = this.history?.commits;
 					this.history = { root, commits, loadedAt: Date.now() };
 					if (!previous || !sameCommits(previous, commits)) {
-						this.fileSearches.clear();
 						this.pathSearches.clear();
 						this.notify();
 					}
