@@ -34,7 +34,10 @@ import {
 import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
 import { populatePaletteResultMenu } from "src/features/palette/actions/resultContextMenu";
-import { addGitMatchViewAction } from "src/features/palette/actions/gitMatchView";
+import {
+	gitMatchToggleOptions,
+	syncGitMatchToggle,
+} from "src/features/palette/actions/gitMatchView";
 import { addSaveSearchAction } from "src/features/palette/actions/savedSearchMenu";
 import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import type { PaletteRestoreState } from "src/features/palette/restoreState";
@@ -89,6 +92,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 	private activeMenu?: PaletteMenu;
 	private historyControls?: PaletteHistoryControls;
 	private ignoredToggle?: PanelSwitch;
+	private gitMatchToggle?: PanelSwitch;
 	private auditKindChoice?: PanelChoice<AuditKind>;
 	private bookmarkViewChoice?: PanelChoice<BookmarkView>;
 	private mode: PaletteMode = "file";
@@ -193,7 +197,6 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			populateActions: (menu) => {
 				addSaveSearchAction(menu, this.plugin, this.session.captureSavedSearch());
 				this.populateBookmarkActions(menu);
-				addGitMatchViewAction(menu, this.session, () => this.refreshSuggestions());
 			},
 			getChoices: () => this.choices(),
 			showHighlightOption: false,
@@ -216,6 +219,13 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			}),
 		);
 		syncIgnoredToggle(this.ignoredToggle, this.mode);
+		this.gitMatchToggle = this.addSwitch(
+			gitMatchToggleOptions((matchesOnly) => {
+				this.session.setGitShowAll(!matchesOnly);
+				this.refreshSuggestions();
+			}),
+		);
+		syncGitMatchToggle(this.gitMatchToggle, this.session.current.route);
 	}
 
 	/** 次の「ホームを開く」で再開するもの: 入力、範囲のオプション、行とスクロール位置。 */
@@ -241,6 +251,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.historyControls?.destroy();
 		this.historyControls = undefined;
 		this.ignoredToggle = undefined;
+		this.gitMatchToggle = undefined;
 		this.auditKindChoice = undefined;
 		this.bookmarkViewChoice = undefined;
 	}
@@ -362,6 +373,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.modalEl.setAttribute("data-mode", this.mode);
 		this.modalEl.setAttribute("data-everything-scope", this.everythingScope);
 		syncIgnoredToggle(this.ignoredToggle, this.mode);
+		syncGitMatchToggle(this.gitMatchToggle, state.route);
 		syncAuditKindChoice(this.auditKindChoice, this.mode, this.session.auditKind);
 		syncBookmarkViewChoice(
 			this.bookmarkViewChoice,

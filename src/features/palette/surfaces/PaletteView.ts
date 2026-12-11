@@ -35,7 +35,10 @@ import { normalizeSavedNavigation } from "src/features/palette/paletteNavigation
 import { openPaletteResultInBackground } from "src/features/palette/backgroundResultActions";
 import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
-import { addGitMatchViewAction } from "src/features/palette/actions/gitMatchView";
+import {
+	gitMatchToggleOptions,
+	syncGitMatchToggle,
+} from "src/features/palette/actions/gitMatchView";
 import { addSaveSearchAction } from "src/features/palette/actions/savedSearchMenu";
 import { renderSelectionItem } from "src/ui/selectionModal";
 import { SuggestionPanel, type SuggestionPanelResults } from "src/ui/suggestionPanel";
@@ -123,6 +126,7 @@ export class PaletteView extends ItemView {
 	private historyControls?: PaletteHistoryControls;
 	private tableControls?: PaletteTableControls;
 	private ignoredToggle?: PanelSwitch;
+	private gitMatchToggle?: PanelSwitch;
 	private auditKindChoice?: PanelChoice<AuditKind>;
 	private bookmarkViewChoice?: PanelChoice<BookmarkView>;
 	private activeMenu?: PaletteMenu;
@@ -291,6 +295,7 @@ export class PaletteView extends ItemView {
 		if (this.tableControls) this.removeChild(this.tableControls);
 		this.tableControls = undefined;
 		this.ignoredToggle = undefined;
+		this.gitMatchToggle = undefined;
 		this.auditKindChoice = undefined;
 		this.bookmarkViewChoice = undefined;
 		this.session?.dispose();
@@ -449,6 +454,13 @@ export class PaletteView extends ItemView {
 		this.ignoredToggle = this.panel.addSwitch(
 			ignoredToggleOptions(state.includeIgnored, (value) => this.setIgnoredScope(value)),
 		);
+		this.gitMatchToggle = this.panel.addSwitch(
+			gitMatchToggleOptions((matchesOnly) => {
+				if (!this.session) return;
+				this.session.setGitShowAll(!matchesOnly);
+				void this.session.search(this.session.input);
+			}),
+		);
 		this.auditKindChoice = createAuditKindChoice(this.plugin, () => {
 			if (!this.session) return;
 			this.session.clearSavedAuditKind();
@@ -497,6 +509,7 @@ export class PaletteView extends ItemView {
 		this.panel.setAttribute("data-everything-scope", state.everythingScope);
 		this.updateSortStatus();
 		syncIgnoredToggle(this.ignoredToggle, state.mode);
+		syncGitMatchToggle(this.gitMatchToggle, state.route);
 		syncAuditKindChoice(this.auditKindChoice, state.mode, this.session.auditKind);
 		syncBookmarkViewChoice(
 			this.bookmarkViewChoice,
@@ -700,12 +713,6 @@ export class PaletteView extends ItemView {
 					),
 				);
 				this.populateBookmarkActions(menu);
-				if (this.session)
-					addGitMatchViewAction(
-						menu,
-						this.session,
-						() => void this.session?.search(this.session.input),
-					);
 			},
 			getChoices: () => this.choices(),
 			showHighlightOption: false,
