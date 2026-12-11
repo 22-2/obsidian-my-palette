@@ -13,6 +13,7 @@ import {
 	type PaletteTableColumnId,
 } from "src/features/palette/table/paletteTableModel";
 import { formatSize } from "src/core/fileSize";
+import { gitStatusTone } from "src/features/git/gitStatusTone";
 import { normalizeFrontmatterPrior } from "src/core/frontmatter";
 import { renderSelectionItem, type SelectionItem } from "src/ui/selectionModal";
 import type { SuggestionPanel, SuggestionPanelResults } from "src/ui/suggestionPanel";
@@ -323,8 +324,15 @@ export class PaletteTableControls extends Component {
 				this.options.previewContent?.(result, cell, query);
 				return;
 			}
-			case "path":
 			case "status":
+				if (result.mode === "git" && result.kind === "file") {
+					const tone = gitStatusTone(result.change.status);
+					if (tone) cell.dataset.tone = tone;
+				}
+				cell.setText(data?.status ?? "—");
+				setTooltip(cell, data?.status ?? "—");
+				return;
+			case "path":
 			case "firstSource":
 			case "content": {
 				const text = data?.[column] ?? "—";

@@ -1100,6 +1100,34 @@
 	white-space: nowrap;
 }
 
+/* Git の変更の種類は、Git クライアントでおなじみの色で見分ける。 */
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="added"] {
+	--my-palette-git-tone: var(--color-green);
+}
+
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="modified"] {
+	--my-palette-git-tone: var(--color-yellow);
+}
+
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="deleted"] {
+	--my-palette-git-tone: var(--color-red);
+}
+
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="renamed"] {
+	--my-palette-git-tone: var(--color-blue);
+}
+
+.my-palette-suggestion__badge[data-tone] {
+	background: color-mix(in srgb, var(--my-palette-git-tone) 18%, transparent);
+	color: var(--my-palette-git-tone);
+	font-family: var(--font-monospace);
+}
+
+td[data-column="status"][data-tone] {
+	color: var(--my-palette-git-tone);
+	font-family: var(--font-monospace);
+}
+
 /* Preserve each label's color when highlighting is disabled, including selected rows. */
 .my-palette-highlight-disabled
 	:is(.suggestion-item, .suggestion-item:hover, .suggestion-item.is-selected)

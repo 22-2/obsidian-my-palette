@@ -8,6 +8,7 @@ import { isMarkdownPath } from "src/core/externalFiles";
 import { compactPath } from "src/core/pathDisplay";
 import type { PaletteResult } from "src/core/results";
 import type { SelectionItem } from "src/ui/selectionModal";
+import { gitStatusTone } from "src/features/git/gitStatusTone";
 import type { CopyablePaths } from "src/ui/pathClipboard";
 import { t } from "src/i18n";
 
@@ -75,6 +76,7 @@ export function toPaletteSelectionItem(
 			description: result.secondary,
 			icon: result.icon,
 			badge: result.change.status,
+			badgeTone: gitStatusTone(result.change.status),
 		};
 	if (result.mode === "mode-entry") {
 		return {

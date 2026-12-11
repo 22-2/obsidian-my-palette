@@ -13,6 +13,8 @@ export interface SelectionItem {
 	descriptionTitle?: string;
 	icon?: string;
 	badge?: string;
+	/** バッジの色の種類。CSS の data-tone で色を付ける。 */
+	badgeTone?: string;
 	pinned?: boolean;
 	tags?: string[];
 	tagsTitle?: string;
@@ -49,7 +51,10 @@ export function renderSelectionItem(
 		});
 		if (result.descriptionTitle) setTooltip(description, result.descriptionTitle);
 	}
-	if (result.badge) main.createSpan({ cls: "my-palette-suggestion__badge", text: result.badge });
+	if (result.badge) {
+		const badge = main.createSpan({ cls: "my-palette-suggestion__badge", text: result.badge });
+		if (result.badgeTone) badge.dataset.tone = result.badgeTone;
+	}
 	if (result.pinned) {
 		const pin = main.createSpan("my-palette-suggestion__icon");
 		setIcon(pin, ICONS.pin);
