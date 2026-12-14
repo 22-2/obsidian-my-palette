@@ -14,6 +14,46 @@ import {
 
 test.use({ vaultOptions: pluginVaultOptions() });
 
+test("finds text in a read-only Git version", async ({ obsidian }) => {
+	await obsidian.createNote("履歴.md", "過去の本文\n探したい文字\n");
+	const root = await obsidian.evaluateApp(() =>
+		(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+	);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: root, windowsHide: true });
+	git("init");
+	git("config", "user.name", "Tester");
+	git("config", "user.email", "test@example.com");
+	git("add", "--", "履歴.md");
+	git("commit", "-m", "保存");
+	const hash = git("rev-parse", "HEAD").toString().trim();
+	await obsidian.evaluateApp(async () => {
+		const file = app.vault.getFileByPath("履歴.md");
+		if (!file) throw new Error("履歴.md が見つかりません");
+		await app.vault.modify(file, "現在の本文\n");
+	});
+	await obsidian.evaluateApp(async (hash) => {
+		await app.workspace.getLeaf("tab").setViewState({
+			type: "my-palette-git-version",
+			active: true,
+			state: { hash, path: "履歴.md" },
+		});
+	}, hash);
+	await expect(obsidian.page.locator(".my-palette-git-version .cm-content")).toContainText(
+		"過去の本文",
+	);
+	await obsidian.page.keyboard.press("Control+f");
+	const search = obsidian.page.locator(".my-palette-git-version .cm-search input[name=search]");
+	await expect(search).toBeVisible();
+	await search.pressSequentially("探したい文字");
+	await expect(obsidian.page.locator(".my-palette-git-version .cm-searchMatch")).toContainText(
+		"探したい文字",
+	);
+	await search.press("Enter");
+	await expect(
+		obsidian.page.locator(".my-palette-git-version .cm-searchMatch-selected"),
+	).toContainText("探したい文字");
+});
+
 test("filters commits by Git fields and combines file conditions", async ({ obsidian }) => {
 	const root = await obsidian.evaluateApp(() =>
 		(app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
