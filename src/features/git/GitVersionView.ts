@@ -128,6 +128,14 @@ export class GitVersionView extends ItemView {
 				if (leaf === this.leaf) this.claimSearchTarget();
 			}),
 		);
+		this.registerDomEvent(this.contentEl, "input", (event) => {
+			const target = this.contentEl.querySelector<HTMLInputElement>(
+				".cm-search input[name=search]",
+			);
+			if (!target || event.target !== target || event.isComposing) return;
+			// CodeMirror の検索欄は keyup と change で更新するため、IME の確定入力も通知する。
+			target.dispatchEvent(new Event("change", { bubbles: true }));
+		});
 		this.registerDomEvent(
 			this.contentEl,
 			"contextmenu",
