@@ -693,6 +693,7 @@
 	"sort.label.lastModified": "最終更新日時",
 	"sort.label.alphabetical": "アルファベット順",
 	"sort.label.alphabeticalReverse": "アルファベット逆順",
+	"settings.sort.direction": "選択した項目の並び順",
 	"audit.provider.foldersInside": "内部に {count} 件のフォルダー",
 	"bookmark.placeholder.title": "ブックマークのタイトル",
 	"bookmark.footer.current": "ブックマーク: {target}",

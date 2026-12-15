@@ -2,6 +2,8 @@ import { DropdownComponent, type Setting } from "obsidian";
 import {
 	FILE_SORT_PRIORITIES,
 	FILE_SORT_PRIORITY_OPTIONS,
+	fileSortPriorityGroup,
+	fileSortPriorityWithDirection,
 	type FileSortPriorities,
 	type FileSortPriority,
 	type FileSortState,
@@ -26,6 +28,12 @@ const SORT_PRIORITY_LABELS: Partial<Record<FileSortPriority, string>> = {
 };
 
 function sortPriorityLabel(priority: FileSortPriority): string {
+	if (fileSortPriorityGroup(priority) === FILE_SORT_PRIORITIES.prior) {
+		return `@prior ${priority === FILE_SORT_PRIORITIES.priorDesc ? "↓" : "↑"}`;
+	}
+	if (fileSortPriorityGroup(priority) === FILE_SORT_PRIORITIES.alphabetical) {
+		return `${t("sort.label.alphabetical")} ${priority === FILE_SORT_PRIORITIES.alphabeticalReverse ? "↓" : "↑"}`;
+	}
 	return SORT_PRIORITY_LABELS[priority] ?? priority;
 }
 
@@ -55,6 +63,12 @@ export function renderFileSortPriorityControl(
 
 	const dropdown = new DropdownComponent(stateRow);
 	for (const [value, label] of Object.entries(STATE_LABELS)) dropdown.addOption(value, label);
+	const directionRow = control.createDiv({ cls: "my-palette-sort-priorities__state" });
+	directionRow.createSpan({ text: t("settings.sort.direction") });
+	const directionDropdown = new DropdownComponent(directionRow);
+	directionDropdown.selectEl.setAttribute("aria-label", t("settings.sort.direction"));
+	directionDropdown.addOption("asc", t("sorting.ascending"));
+	directionDropdown.addOption("desc", t("sorting.descending"));
 
 	const dualList = control.createDiv({ cls: "my-palette-sort-priorities__dual-list" });
 	const enabledColumn = dualList.createDiv({ cls: "my-palette-sort-priorities__column" });
@@ -176,8 +190,20 @@ export function renderFileSortPriorityControl(
 
 	const render = (): void => {
 		const enabled = priorities[state];
-		const enabledSet = new Set(enabled);
+		const enabledSet = new Set(enabled.map(fileSortPriorityGroup));
 		const disabled = FILE_SORT_PRIORITY_OPTIONS.filter((priority) => !enabledSet.has(priority));
+		const selectedGroup = selectedEnabled && fileSortPriorityGroup(selectedEnabled);
+		const hasDirection =
+			selectedGroup === FILE_SORT_PRIORITIES.alphabetical ||
+			selectedGroup === FILE_SORT_PRIORITIES.prior;
+		directionRow.hidden = !hasDirection;
+		if (hasDirection)
+			directionDropdown.setValue(
+				selectedEnabled === FILE_SORT_PRIORITIES.alphabeticalReverse ||
+					selectedEnabled === FILE_SORT_PRIORITIES.priorDesc
+					? "desc"
+					: "asc",
+			);
 		enabledList.empty();
 		disabledList.empty();
 		enabled.forEach((priority, index) => renderOption(enabledList, priority, true, index));
@@ -186,6 +212,18 @@ export function renderFileSortPriorityControl(
 		enableButton.disabled = selectedDisabled === undefined;
 		disableButton.disabled = selectedEnabled === undefined;
 	};
+
+	directionDropdown.onChange((value) => {
+		if (!selectedEnabled || (value !== "asc" && value !== "desc")) return;
+		const previous = selectedEnabled;
+		const next = fileSortPriorityWithDirection(previous, value);
+		priorities[state] = priorities[state].map((priority) =>
+			priority === previous ? next : priority,
+		);
+		selectedEnabled = next;
+		render();
+		commit();
+	});
 
 	enableButton.addEventListener("click", () => {
 		if (selectedDisabled === undefined) return;

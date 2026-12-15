@@ -91,10 +91,10 @@ export const FILE_SORT_PRIORITY_LIST = [
 ] as const;
 
 export const FILE_SORT_PRIORITY_OPTIONS = [
-	...FILE_SORT_PRIORITY_LIST,
+	...FILE_SORT_PRIORITY_LIST.filter(
+		(priority) => priority !== FILE_SORT_PRIORITIES.alphabeticalReverse,
+	),
 	FILE_SORT_PRIORITIES.prior,
-	FILE_SORT_PRIORITIES.priorAsc,
-	FILE_SORT_PRIORITIES.priorDesc,
 ] as const;
 
 export type FileSortPriority =
@@ -118,6 +118,28 @@ export function parseFileSortPriority(
 	const match = value.match(PRIOR_SORT_PRIORITY_PATTERN);
 	if (!match) return undefined;
 	return { key: "prior", order: (match[2] as "asc" | "desc" | undefined) ?? "asc" };
+}
+
+/** 同じ基準の昇順と降順は、設定画面では一つの項目として扱う。 */
+export function fileSortPriorityGroup(priority: FileSortPriority): FileSortPriority {
+	if (priority === FILE_SORT_PRIORITIES.alphabeticalReverse)
+		return FILE_SORT_PRIORITIES.alphabetical;
+	if (parseFileSortPriority(priority)) return FILE_SORT_PRIORITIES.prior;
+	return priority;
+}
+
+export function fileSortPriorityWithDirection(
+	priority: FileSortPriority,
+	direction: "asc" | "desc",
+): FileSortPriority {
+	const group = fileSortPriorityGroup(priority);
+	if (group === FILE_SORT_PRIORITIES.alphabetical)
+		return direction === "asc"
+			? FILE_SORT_PRIORITIES.alphabetical
+			: FILE_SORT_PRIORITIES.alphabeticalReverse;
+	if (group === FILE_SORT_PRIORITIES.prior)
+		return direction === "asc" ? FILE_SORT_PRIORITIES.priorAsc : FILE_SORT_PRIORITIES.priorDesc;
+	return priority;
 }
 
 export function isFileSortPriority(value: unknown): value is FileSortPriority {
@@ -220,7 +242,13 @@ export function normalizeFileSortPriorities(
 	});
 	// 二段のリストは有効かどうかを表すので、同じトークンが繰り返すと意味が通らず、
 	// 曖昧な重複行として現れてしまう。
-	return [...new Set(normalized)];
+	const seen = new Set<FileSortPriority>();
+	return normalized.filter((priority) => {
+		const group = fileSortPriorityGroup(priority);
+		if (seen.has(group)) return false;
+		seen.add(group);
+		return true;
+	});
 }
 
 // 既存の関連度と最近の順の挙動を保ちつつ、`prior` を既定で役立つものにする。同点の決め手として、

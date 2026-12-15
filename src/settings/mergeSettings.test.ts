@@ -188,6 +188,30 @@ describe("マージ設定", () => {
 		});
 	});
 
+	it("同じ基準の複数の方向は最初の指定を維持します", () => {
+		const settings = mergeSettings({
+			file: {
+				sortPriorities: {
+					blank: [
+						"Alphabetical reverse",
+						"Alphabetical",
+						"@prior:desc",
+						"@prior",
+						"@prior:asc",
+						"Activity",
+					],
+					input: ["@prior", "@prior:desc", "Alphabetical", "Alphabetical reverse"],
+				},
+			},
+		});
+		expect(settings.file.sortPriorities.blank).toEqual([
+			"Alphabetical reverse",
+			"@prior:desc",
+			"Activity",
+		]);
+		expect(settings.file.sortPriorities.input).toEqual(["@prior", "Alphabetical"]);
+	});
+
 	it("以前の結合された名前の優先順位を移行します", () => {
 		const settings = mergeSettings({
 			schemaVersion: 9,

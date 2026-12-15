@@ -484,6 +484,10 @@
 	font-size: var(--font-ui-small);
 }
 
+.my-palette-sort-priorities__state[hidden] {
+	display: none;
+}
+
 .my-palette-sort-priorities__dual-list {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
