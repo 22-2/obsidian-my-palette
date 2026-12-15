@@ -94,6 +94,11 @@ export interface SuggestionPanelResultsLayout<T> {
 export interface SuggestionPanelView {
 	activeIndex: number;
 	scrollTop: number;
+	/**
+	 * 一覧の表示領域の上端から、選ばれた行の上端までの距離。並べ替えで行が動いても、
+	 * 同じ行を画面の同じ高さに戻すために使う。
+	 */
+	activeOffset?: number;
 }
 
 interface SuggestionChooser<T> {
@@ -300,18 +305,22 @@ export class SuggestionPanel<T> extends Component {
 
 	/** 選ばれた行とスクロール位置。開き直されるかもしれないパレットのために。 */
 	get currentView(): SuggestionPanelView {
+		const activeIndex = this.chooser.selectedItem;
 		return {
-			activeIndex: this.chooser.selectedItem,
+			activeIndex,
 			scrollTop: this.resultContainerEl.scrollTop,
+			activeOffset: this.rowOffset(activeIndex),
 		};
 	}
 
 	private applyView(
-		{ activeIndex, scrollTop }: SuggestionPanelView,
+		{ activeIndex, scrollTop, activeOffset }: SuggestionPanelView,
 		matches?: (item: T) => boolean,
 	): void {
 		const count = this.chooser.values.length;
 		const matchedIndex = matches ? this.chooser.values.findIndex(matches) : -1;
+		// 並べ替えで同じ行が別の位置へ動いたときは、行の位置ではなく行そのものを追う。
+		const moved = matchedIndex >= 0 && matchedIndex !== activeIndex;
 		if (matchedIndex >= 0) activeIndex = matchedIndex;
 		if (count > 0) {
 			const index = Math.min(Math.max(activeIndex, 0), count - 1);
@@ -319,6 +328,20 @@ export class SuggestionPanel<T> extends Component {
 			this.setSelectedIndex(index, true);
 		}
 		this.resultContainerEl.scrollTop = scrollTop;
+		if (!moved || activeOffset === undefined) return;
+		// 動いた行を、閉じる前と同じ画面の高さに置く。
+		const offset = this.rowOffset(activeIndex);
+		if (offset !== undefined) this.resultContainerEl.scrollTop += offset - activeOffset;
+	}
+
+	/** 一覧の表示領域の上端から、その行の上端までの距離。行が描かれていなければ undefined。 */
+	private rowOffset(index: number): number | undefined {
+		if (index < 0) return undefined;
+		const row = this.resultContainerEl.querySelector<HTMLElement>(
+			`.suggestion-item[data-index="${index}"]`,
+		);
+		if (!row) return undefined;
+		return row.getBoundingClientRect().top - this.resultContainerEl.getBoundingClientRect().top;
 	}
 
 	private renderResults({

@@ -163,7 +163,10 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 
 	protected override onSelectionModalOpen(): void {
 		// SelectionModal が初期の入力を適用して更新する。
-		if (this.restore) this.restoreResultView(this.restore);
+		const restore = this.restore;
+		// 実行したコマンドが最近使った順で上へ動くように、並びは開き直すまでに変わりうる。
+		// 行の位置ではなく、選んでいた結果を選び直す。
+		if (restore) this.restoreResultView(restore, (item) => item.id === restore.id);
 		this.historyControls = new PaletteHistoryControls({
 			plugin: this.plugin,
 			surface: "palette",
@@ -236,6 +239,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			navigation: [...this.session.navigationFrames],
 			includeIgnored: this.session.current.ignoredScope,
 			...this.currentResultView(),
+			id: this.getSelectedItem()?.id,
 		};
 	}
 

@@ -13,6 +13,9 @@ export interface PaletteRestoreState {
 	includeIgnored: boolean;
 	activeIndex: number;
 	scrollTop: number;
+	activeOffset?: number;
+	/** 選ばれていた結果の ID。並べ替えで位置が変わっても、同じ結果を選び直すために使う。 */
+	id?: string;
 }
 
 /**

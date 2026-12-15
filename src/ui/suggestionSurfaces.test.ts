@@ -460,6 +460,27 @@ it("ビュー復元時に選択と範囲選択の起点をカーソルに合わ�
 	expect(f.selection()).toEqual(["gamma", "delta"]);
 });
 
+it("開き直す間に並びが変わっても、同じ行を選び直して画面の同じ高さに置きます", async () => {
+	const f = await fixture("view", "extended");
+	const container = f.panel!.resultContainerEl;
+	// 行の高さを 20px とみなし、表示領域の上端からの位置をスクロールに合わせて返す。
+	const rect = vi
+		.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+		.mockImplementation(function (this: HTMLElement) {
+			const index = Number(this.dataset.index);
+			const top = Number.isNaN(index) ? 0 : index * 20 - container.scrollTop;
+			return { top } as DOMRect;
+		});
+	cleanups.push(() => rect.mockRestore());
+	f.panel!.restoreView(
+		{ activeIndex: 1, scrollTop: 0, activeOffset: 20 },
+		(item) => item === "beta",
+	);
+	f.panel!.setResults({ items: ["delta", "gamma", "alpha", "beta"] });
+	expect(f.selection()).toEqual(["beta"]);
+	expect(container.scrollTop).toBe(40);
+});
+
 it("開いたままの再レンダリング後に選択範囲とカーソルを同じアイテムに復元します", async () => {
 	const f = await fixture("modal", "extended");
 	mouse(f.rows()[1], "mousedown");
