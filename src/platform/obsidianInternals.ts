@@ -1,12 +1,4 @@
-import type {
-	App,
-	EditorRange,
-	KeymapEventHandler,
-	MarkdownView,
-	Scope,
-	TAbstractFile,
-	TFile,
-} from "obsidian";
+import type { App, KeymapEventHandler, Scope, TAbstractFile, TFile } from "obsidian";
 
 /*
  * 公開の `obsidian` の型定義にない Obsidian の API は、すべてこのモジュールを通す。
@@ -87,12 +79,6 @@ export interface GlobalSearchInternals {
 /** Base のビューの内部。表示している行の、ファイルを読むために使う。 */
 interface BaseViewInternals {
 	controller?: { view?: { data?: { data?: readonly { file?: { path?: unknown } }[] } } };
-}
-
-interface MarkdownViewInternals {
-	editMode?: {
-		highlightSearchMatches?: (ranges: EditorRange[]) => void;
-	};
 }
 
 /** キャンバス上の位置。キャンバス座標で、表示のズームや移動の影響を受けない。 */
@@ -224,13 +210,6 @@ export function getVaultBasePath(vault: { adapter: object }): string | undefined
 /** Vault のパスの絶対パス。デスクトップ以外では undefined。 */
 export function getVaultFullPath(app: App, vaultPath: string): string | undefined {
 	return (app.vault.adapter as AdapterInternals).getFullPath?.(vaultPath);
-}
-
-/**
- * 検索の一致と同じ見た目で、Markdown のエディターの範囲を強調する。ビューの強調のAPIがなければ何もしない。
- */
-export function highlightEditorRanges(view: MarkdownView, ranges: EditorRange[]): void {
-	(view as unknown as MarkdownViewInternals).editMode?.highlightSearchMatches?.(ranges);
 }
 
 /**

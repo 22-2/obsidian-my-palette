@@ -1727,35 +1727,3 @@ td[data-column="status"][data-tone] {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-
-/* パレットから開いたノートで、検索の [key:value] に一致したプロパティの行を一度だけ光らせる。
-   クラスは animationend で外すので、動きを減らす設定でも短く保ってから消す。 */
-.metadata-property.my-palette-property-reveal {
-	border-radius: var(--radius-s);
-	animation: my-palette-property-reveal 1.6s ease-out;
-}
-
-@keyframes my-palette-property-reveal {
-	from,
-	40% {
-		background-color: var(--text-highlight-bg);
-	}
-	to {
-		background-color: transparent;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.metadata-property.my-palette-property-reveal {
-		animation: my-palette-property-reveal-hold 1.6s steps(1, end);
-	}
-}
-
-@keyframes my-palette-property-reveal-hold {
-	from {
-		background-color: var(--text-highlight-bg);
-	}
-	to {
-		background-color: transparent;
-	}
-}

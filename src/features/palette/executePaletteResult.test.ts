@@ -27,6 +27,26 @@ vi.mock("src/features/tags/insertTags", () => ({ insertTags: vi.fn() }));
 vi.mock("src/features/properties/propertyValueSelector", () => ({ editListProperty: vi.fn() }));
 vi.mock("src/features/properties/propertyInputSelector", () => ({ editPropertyValue: vi.fn() }));
 
+/** 実際の MarkdownView の生成には Leaf が要るので、プロトタイプだけを持つ空のビューを使う。 */
+function mockMarkdownLeaf(
+	leaf: object,
+	content: string,
+	state: { source?: boolean } = {},
+): ReturnType<typeof vi.fn> {
+	const setEphemeralState = vi.fn();
+	const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
+		app: { vault: { getConfig: () => "visible" } },
+		containerEl: {
+			ownerDocument: { defaultView: { requestAnimationFrame: (run: () => void) => run() } },
+		},
+		getViewData: () => content,
+		getMode: () => "source",
+		getState: () => state,
+	});
+	Object.assign(leaf, { view, setEphemeralState });
+	return setEphemeralState;
+}
+
 function fixture() {
 	const file = new TFile();
 	const leaf = {
@@ -114,20 +134,9 @@ describe("メモの開始フォーカス", () => {
 				expect(f.leaf.view.editor.setCursor).toHaveBeenCalledWith({ line: 17, ch: 0 });
 		},
 	);
-	it("moves to the heading line, centers it, and highlights it", async () => {
+	it("見出しの行を Obsidian 本体の検索と同じ一時的な状態で強調する", async () => {
 		const f = fixture();
-		const editor = {
-			getLine: vi.fn().mockReturnValue("## Details"),
-			setCursor: vi.fn(),
-			scrollIntoView: vi.fn(),
-		};
-		const highlightSearchMatches = vi.fn();
-		// 実際の MarkdownView の生成には Leaf が要るので、プロトタイプだけを持つ空のビューを使う。
-		const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
-			editor,
-			editMode: { highlightSearchMatches },
-		});
-		Object.assign(f.leaf, { view });
+		const setEphemeralState = mockMarkdownLeaf(f.leaf, "# Title\n\n## Details");
 		const heading: PaletteResult = {
 			id: "heading:Note.md:4",
 			mode: "heading",
@@ -139,66 +148,55 @@ describe("メモの開始フォーカス", () => {
 			level: 2,
 		};
 		await executePaletteResult(f.plugin, heading, "primary", f.options);
-		const range = { from: { line: 4, ch: 0 }, to: { line: 4, ch: 10 } };
-		expect(editor.setCursor).toHaveBeenCalledWith({ line: 4, ch: 0 });
-		expect(editor.scrollIntoView).toHaveBeenCalledWith(range, true);
-		await vi.waitFor(() => expect(highlightSearchMatches).toHaveBeenCalledWith([range]));
+		expect(setEphemeralState).toHaveBeenCalledWith({ line: 4 });
 		expect(f.plugin.recordResultUsage).toHaveBeenCalledWith(heading);
 	});
-	it("Everything の本文検索で実際に開いたノートの一致箇所を強調する", async () => {
+
+	it("Everything の本文検索で、開いたノートの一致箇所を本体と同じ形で渡す", async () => {
 		const f = fixture();
-		const highlightSearchMatches = vi.fn();
-		const editor = {
-			getValue: () => "one 約束\ntwo 約束",
-			offsetToPos: (offset: number) =>
-				offset < 7 ? { line: 0, ch: offset } : { line: 1, ch: offset - 7 },
-			scrollIntoView: vi.fn(),
-		};
-		const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
-			editor,
-			getMode: () => "source",
-			editMode: { highlightSearchMatches },
-		});
-		Object.assign(f.leaf, { view });
+		const setEphemeralState = mockMarkdownLeaf(f.leaf, "one 約束\ntwo 約束");
 		await executePaletteResult(f.plugin, result("everything", f.file), "primary", {
 			...f.options,
 			search: { mode: "everything", query: "content:約束" },
 		});
-		const ranges = [
-			{ from: { line: 0, ch: 4 }, to: { line: 0, ch: 6 } },
-			{ from: { line: 1, ch: 4 }, to: { line: 1, ch: 6 } },
-		];
-		expect(editor.scrollIntoView).toHaveBeenCalledWith(ranges[0], true);
-		await vi.waitFor(() => expect(highlightSearchMatches).toHaveBeenCalledWith(ranges));
+		expect(setEphemeralState).toHaveBeenCalledWith({
+			match: {
+				content: "one 約束\ntwo 約束",
+				matches: [
+					[4, 6],
+					[11, 13],
+				],
+			},
+		});
 	});
 
-	it("プロパティ欄がなければ、ノートの [key:value] に一致したフロントマターの行を強調する", async () => {
+	it("ノートの [key:value] では、本体にプロパティ欄のその行を見せさせる", async () => {
 		const f = fixture();
-		const highlightSearchMatches = vi.fn();
-		const lines = ["---", "status: done", "title: x", "---", "body"];
-		const editor = {
-			getValue: () => lines.join("\n"),
-			getLine: (line: number) => lines[line],
-			scrollIntoView: vi.fn(),
-		};
-		const containerEl = {
-			ownerDocument: { defaultView: { requestAnimationFrame: (run: () => void) => run() } },
-			querySelectorAll: () => [],
-		};
-		const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
-			editor,
-			containerEl,
-			getMode: () => "source",
-			editMode: { highlightSearchMatches },
-		});
-		Object.assign(f.leaf, { view });
+		const setEphemeralState = mockMarkdownLeaf(f.leaf, "---\nstatus: done\n---\nbody");
 		await executePaletteResult(f.plugin, result("file", f.file), "primary", {
 			...f.options,
-			search: { mode: "file", query: "[status:done]" },
+			search: { mode: "file", query: "[status:done] ![draft]" },
 		});
-		const range = { from: { line: 1, ch: 0 }, to: { line: 1, ch: 12 } };
-		expect(editor.scrollIntoView).toHaveBeenCalledWith(range, true);
-		await vi.waitFor(() => expect(highlightSearchMatches).toHaveBeenCalledWith([range]));
+		expect(setEphemeralState).toHaveBeenCalledWith({ propertyMatches: [{ key: "status" }] });
+	});
+
+	it("フロントマターが生のテキストで見えるときは、プロパティの行を本文の範囲として渡す", async () => {
+		const f = fixture();
+		const content = "---\nstatus: done\ntags:\n  - a\n---\nbody";
+		const setEphemeralState = mockMarkdownLeaf(f.leaf, content, { source: true });
+		await executePaletteResult(f.plugin, result("file", f.file), "primary", {
+			...f.options,
+			search: { mode: "file", query: "[status] [tags]" },
+		});
+		expect(setEphemeralState).toHaveBeenCalledWith({
+			match: {
+				content,
+				matches: [
+					[4, 16],
+					[17, 28],
+				],
+			},
+		});
 	});
 
 	it("要求されたターゲットが固定されている場合にフォールバック リーフに焦点を当てます", async () => {

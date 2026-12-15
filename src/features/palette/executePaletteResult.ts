@@ -110,15 +110,15 @@ export async function executePaletteResult(
 		plugin.recordResultUsage(result);
 		// 固定された対象は、予備のリーフに解決されることがある。分割する操作も含め、
 		// 関連するノートを実際に受け取ったリーフにカーソルを置く。
-		reveal(openedLeaf, result, options);
 		finish(options);
+		await reveal(openedLeaf, result, options);
 		return;
 	}
 	if (result.mode === "heading") {
 		const openedLeaf = await openFileResult(plugin, result.file, action, options);
 		plugin.recordResultUsage(result);
-		reveal(openedLeaf, result, options);
 		finish(options);
+		await reveal(openedLeaf, result, options);
 		return;
 	}
 	if (result.mode === "audit") {
@@ -170,9 +170,9 @@ export async function executePaletteResult(
 		},
 	);
 	if (outcome.close) {
-		reveal(outcome.openedLeaf, result, options);
 		plugin.recordResultUsage(result);
 		finish(options);
+		await reveal(outcome.openedLeaf, result, options);
 	} else options.showError(outcome.message ?? t("palette.error.actionFailed"));
 }
 
@@ -253,14 +253,18 @@ function editorOf(
 		: undefined;
 }
 
-/** 開いたノートの中で、結果の一致を見せる。何を見せるかは resultReveal が決める。 */
-function reveal(
+/**
+ * 開いたノートの中で、結果の一致を見せる。何を見せるかは resultReveal が決める。
+ * パレットを閉じた後に呼ぶ。モーダルは閉じるときに開く前のフォーカスを戻すので、先に見せると
+ * プロパティ欄へのフォーカスが奪われるため。
+ */
+async function reveal(
 	leaf: WorkspaceLeaf | undefined,
 	result: PaletteResult,
 	options: PaletteResultExecutionOptions,
-): void {
+): Promise<void> {
 	const target = resultReveal(result, options.search);
-	if (target) revealInLeaf(leaf, target);
+	if (target) await revealInLeaf(leaf, target);
 }
 
 function finish(options: PaletteResultExecutionOptions): void {

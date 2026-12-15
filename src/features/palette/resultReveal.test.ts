@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PaletteResult } from "src/core/results";
-import { frontmatterPropertyLines, resultReveal } from "src/features/palette/resultReveal";
+import {
+	frontmatterPropertyLines,
+	resultReveal,
+	revealState,
+} from "src/features/palette/resultReveal";
 
 vi.mock("obsidian", () => ({ MarkdownView: class {} }));
 
@@ -71,5 +75,19 @@ describe("フロントマターのプロパティの行", () => {
 		expect(frontmatterPropertyLines(text, ["due date"])).toEqual([{ from: 5, to: 5 }]);
 		expect(frontmatterPropertyLines("status: done", ["status"])).toEqual([]);
 		expect(frontmatterPropertyLines("---\nstatus: done", ["status"])).toEqual([]);
+	});
+});
+
+describe("本体に渡す一時的な状態", () => {
+	it("CRLF の改行でも、行の範囲を改行文字の手前までにします", () => {
+		const content = "---\r\nstatus: done\r\n---\r\n";
+		expect(revealState({ kind: "properties", keys: ["status"] }, content, true)).toEqual({
+			match: { content, matches: [[5, 17]] },
+		});
+	});
+
+	it("一致がなければ何も渡しません", () => {
+		expect(revealState({ kind: "text", term: "約束" }, "body", false)).toBeUndefined();
+		expect(revealState({ kind: "properties", keys: ["status"] }, "body", true)).toBeUndefined();
 	});
 });

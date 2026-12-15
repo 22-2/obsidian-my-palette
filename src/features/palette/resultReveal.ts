@@ -1,22 +1,22 @@
-import { MarkdownView, type EditorRange, type WorkspaceLeaf } from "obsidian";
+import { MarkdownView, type WorkspaceLeaf } from "obsidian";
 import type { PaletteMode, PaletteResult } from "src/core/results";
 import { positivePropertyTerms } from "src/core/searchQuery";
 import { contentPreviewTerm } from "src/features/palette/contentPreview";
-import { highlightEditorRanges } from "src/platform/obsidianInternals";
+import { getVaultConfig } from "src/platform/obsidianInternals";
 
 /**
  * 結果を開いたあと、そのノートの中で何を見せるか。Enter で開くときも右矢印のプレビューでも、
  * 同じ記述を {@link revealInLeaf} が適用する。位置を結果に持たせず検索語から求めるものは、
- * 開いた時点のエディターの内容で探すので、プレビューの後に編集されていてもずれない。
+ * 開いた時点のノートの内容で探すので、プレビューの後に編集されていてもずれない。
  */
 export type ResultReveal =
 	/** その行にカーソルを置くだけ。リンクの位置。 */
 	| { kind: "cursor"; line: number }
-	/** その行へ移動して中央に寄せ、検索の一致と同じように強調する。見出し。 */
+	/** その行へ移動して、検索の一致と同じように強調する。見出し。 */
 	| { kind: "line"; line: number }
 	/** 本文の一致をすべて強調し、最初の一致へ移動する。Everything の `content:`。 */
 	| { kind: "text"; term: string }
-	/** プロパティの行を強調し、そこへ移動する。キーは小文字。ノートの `[key:value]`。 */
+	/** プロパティ欄のその行へ移動する。キーは小文字。ノートの `[key:value]`。 */
 	| { kind: "properties"; keys: string[] };
 
 /** 結果を出した検索。結果のモードと同じモードの検索語だけを使う。 */
@@ -26,7 +26,6 @@ export interface ResultSearch {
 }
 
 const MAX_TEXT_MATCHES = 500;
-const PROPERTY_REVEAL_CLASS = "my-palette-property-reveal";
 
 export function resultReveal(
 	result: PaletteResult,
@@ -54,7 +53,23 @@ export function resultReveal(
 	return undefined;
 }
 
-export function revealInLeaf(leaf: WorkspaceLeaf | undefined, reveal: ResultReveal): void {
+/**
+ * Obsidian 本体の検索がノートを開くときに使う一時的な状態。本体がエディターと読み取りビューの
+ * 両方で、行の強調・本文の範囲の強調・プロパティ欄へのフォーカスを、見た目をそろえて行う。
+ */
+export type RevealState =
+	| { line: number }
+	| { match: { content: string; matches: [number, number][] } }
+	| { propertyMatches: { key: string }[] };
+
+/**
+ * 開いたノートに、見せるものを適用する。強調は Obsidian 本体の検索と同じ仕組みに任せ、
+ * プラグインは「どこを」だけを決める。
+ */
+export async function revealInLeaf(
+	leaf: WorkspaceLeaf | undefined,
+	reveal: ResultReveal,
+): Promise<void> {
 	if (!leaf) return;
 	// カーソルだけなら、Markdown 以外でもエディターを持つビューに置ける。
 	if (reveal.kind === "cursor") {
@@ -63,19 +78,79 @@ export function revealInLeaf(leaf: WorkspaceLeaf | undefined, reveal: ResultReve
 	}
 	const view = leaf.view;
 	if (!(view instanceof MarkdownView)) return;
-	// 強調は後から付けるので、そのときもまだ同じノートを表示しているかを確かめる。
-	const shown = () => leaf.view === view;
+	const state = revealState(reveal, view.getViewData(), frontmatterShownAsText(view));
+	if (!state) return;
+	leaf.setEphemeralState(state);
+	// 本体はプロパティ欄を非同期にフォーカスする。右矢印のプレビューでは、その後でパレットが
+	// 入力欄へフォーカスを戻せるよう、描画が一巡するまで待ってから返す。
+	if ("propertyMatches" in state) await nextFrames(view, 2);
+}
+
+/** 見せるものと開いたノートの内容から、本体に渡す状態を作る。一致がなければ undefined。 */
+export function revealState(
+	reveal: Exclude<ResultReveal, { kind: "cursor" }>,
+	content: string,
+	frontmatterIsText: boolean,
+): RevealState | undefined {
 	switch (reveal.kind) {
 		case "line":
-			revealLine(view, reveal.line);
-			return;
-		case "text":
-			revealText(view, reveal.term, shown);
-			return;
-		case "properties":
-			revealProperties(view, reveal.keys, shown);
-			return;
+			return { line: reveal.line };
+		case "text": {
+			const matches = textMatches(content, reveal.term);
+			return matches.length ? { match: { content, matches } } : undefined;
+		}
+		case "properties": {
+			// フロントマターが生のテキストで見えているときは、プロパティ欄がないので行を強調する。
+			if (!frontmatterIsText) return { propertyMatches: reveal.keys.map((key) => ({ key })) };
+			const matches = lineOffsets(content, frontmatterPropertyLines(content, reveal.keys));
+			return matches.length ? { match: { content, matches } } : undefined;
+		}
 	}
+}
+
+function textMatches(content: string, term: string): [number, number][] {
+	const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const matches: [number, number][] = [];
+	for (const match of content.matchAll(new RegExp(escaped, "giu"))) {
+		matches.push([match.index, match.index + match[0].length]);
+		if (matches.length >= MAX_TEXT_MATCHES) break;
+	}
+	return matches;
+}
+
+function lineOffsets(
+	content: string,
+	ranges: readonly { from: number; to: number }[],
+): [number, number][] {
+	const starts = [0];
+	for (const line of content.matchAll(/\n/g)) starts.push(line.index + 1);
+	const lineEnd = (line: number) => {
+		const next = starts[line + 1];
+		if (next === undefined) return content.length;
+		return content[next - 2] === "\r" ? next - 2 : next - 1;
+	};
+	return ranges.map(({ from, to }) => [starts[from], lineEnd(to)]);
+}
+
+/**
+ * ソースモード、または「プロパティを文書内に表示」がソースのとき、フロントマターは生のテキストで見える。
+ * 本体はそのときプロパティ欄にフォーカスできず、先頭へ移動するだけなので、行の強調に切り替える。
+ */
+function frontmatterShownAsText(view: MarkdownView): boolean {
+	if (view.getMode() !== "source") return false;
+	if (getVaultConfig(view.app, "propertiesInDocument") === "source") return true;
+	return (view.getState() as { source?: unknown }).source === true;
+}
+
+function nextFrames(view: MarkdownView, count: number): Promise<void> {
+	const win = view.containerEl.ownerDocument.defaultView;
+	return new Promise((resolve) => {
+		const step = (left: number) => {
+			if (!win || left === 0) resolve();
+			else win.requestAnimationFrame(() => step(left - 1));
+		};
+		step(count);
+	});
 }
 
 type CursorEditor = { setCursor: (position: { line: number; ch: number }) => void };
@@ -83,86 +158,6 @@ type CursorEditor = { setCursor: (position: { line: number; ch: number }) => voi
 function cursorEditorOf(leaf: WorkspaceLeaf): CursorEditor | undefined {
 	const editor = (leaf.view as { editor?: Partial<CursorEditor> } | undefined)?.editor;
 	return typeof editor?.setCursor === "function" ? (editor as CursorEditor) : undefined;
-}
-
-function revealLine(view: MarkdownView, line: number): void {
-	const { editor } = view;
-	const from = { line, ch: 0 };
-	const to = { line, ch: editor.getLine(line).length };
-	editor.setCursor(from);
-	editor.scrollIntoView({ from, to }, true);
-	// 移動の処理が終わってから強調を付ける。
-	queueMicrotask(() => highlightEditorRanges(view, [{ from, to }]));
-}
-
-function revealText(view: MarkdownView, term: string, shown: () => boolean): void {
-	if (view.getMode() !== "source") return;
-	const { editor } = view;
-	const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const ranges: EditorRange[] = [];
-	for (const match of editor.getValue().matchAll(new RegExp(escaped, "giu"))) {
-		ranges.push({
-			from: editor.offsetToPos(match.index),
-			to: editor.offsetToPos(match.index + match[0].length),
-		});
-		if (ranges.length >= MAX_TEXT_MATCHES) break;
-	}
-	highlightRanges(view, ranges, shown);
-}
-
-function highlightRanges(view: MarkdownView, ranges: EditorRange[], shown: () => boolean): void {
-	if (!ranges.length) return;
-	view.editor.scrollIntoView(ranges[0], true);
-	queueMicrotask(() => {
-		if (shown()) highlightEditorRanges(view, ranges);
-	});
-}
-
-/**
- * プロパティは、表示の設定でプロパティ欄にも、フロントマターの生のテキストにもなる。描画が済んでから、
- * 見えているプロパティ欄の行を光らせ、欄がなければエディターのフロントマターの行を強調する。
- */
-function revealProperties(view: MarkdownView, keys: readonly string[], shown: () => boolean): void {
-	const win = view.containerEl.ownerDocument.defaultView;
-	if (!win) return;
-	win.requestAnimationFrame(() => {
-		if (!shown()) return;
-		if (flashPropertyRows(view, keys)) return;
-		if (view.getMode() !== "source") return;
-		const lines = frontmatterPropertyLines(view.editor.getValue(), keys);
-		highlightRanges(
-			view,
-			lines.map(({ from, to }) => ({
-				from: { line: from, ch: 0 },
-				to: { line: to, ch: view.editor.getLine(to).length },
-			})),
-			shown,
-		);
-	});
-}
-
-function flashPropertyRows(view: MarkdownView, keys: readonly string[]): boolean {
-	// Obsidian はプロパティ欄の行に、小文字にしたキーを data-property-key として付ける。
-	const rows = [
-		...view.containerEl.querySelectorAll<HTMLElement>(".metadata-property[data-property-key]"),
-	].filter(
-		(row) =>
-			keys.includes(row.dataset.propertyKey ?? "") &&
-			// 読み取りビューと編集ビューの両方に欄があるので、いま見えているほうだけを使う。
-			row.getClientRects().length > 0,
-	);
-	if (!rows.length) return false;
-	rows[0].scrollIntoView({ block: "nearest" });
-	for (const row of rows) {
-		row.removeClass(PROPERTY_REVEAL_CLASS);
-		// クラスを付け直してもアニメーションが再生されるよう、一度レイアウトを確定させる。
-		void row.offsetWidth;
-		row.addClass(PROPERTY_REVEAL_CLASS);
-		row.addEventListener("animationend", () => row.removeClass(PROPERTY_REVEAL_CLASS), {
-			once: true,
-		});
-	}
-	return true;
 }
 
 /**
