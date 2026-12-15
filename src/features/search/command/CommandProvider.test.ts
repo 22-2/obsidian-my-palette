@@ -18,6 +18,23 @@ function match(id: string, name: string, fuzzyScore = 0) {
 }
 
 describe("コマンド検索結果の並べ替え", () => {
+	it("同じ一致の種類では利用の多いコマンドを先にします", () => {
+		const results = sortCommandMatches(
+			[match("a", "Editor: Open alpha"), match("b", "Editor: Open beta")],
+			"open",
+			new Map([["b", 2]]),
+		);
+		expect(results.map(({ id }) => id)).toEqual(["b", "a"]);
+	});
+
+	it("利用履歴があっても一致の種類を優先します", () => {
+		const results = sortCommandMatches(
+			[match("exact", "Tools: Open"), match("other", "Tools: Reopen")],
+			"open",
+			new Map([["other", 100]]),
+		);
+		expect(results.map(({ id }) => id)).toEqual(["exact", "other"]);
+	});
 	it("プラグイン名が一致し、コマンドを予想どおりに並べ替えるグループを作成します", () => {
 		const results = sortCommandMatches(
 			[
@@ -77,6 +94,17 @@ describe("コマンド検索結果の並べ替え", () => {
 });
 
 describe("コマンドプロバイダー", () => {
+	it("空欄では利用履歴と最近の実行を組み合わせます", async () => {
+		const provider = new CommandProvider({} as App, () => ["editor:toggle-bold"], {
+			getScores: () => new Map([["daily-notes:open", 4]]),
+		});
+		const results = await provider.search(request(""));
+		expect(results.map(({ commandId }) => commandId)).toEqual([
+			"daily-notes:open",
+			"editor:toggle-bold",
+		]);
+	});
+
 	it("コマンドを名前だけでなく ID からも検索します。", async () => {
 		const provider = new CommandProvider({} as App, () => []);
 

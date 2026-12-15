@@ -54,6 +54,7 @@ interface ProviderFactoryOptions {
 	/** Vault 監査は対象の種類と除外設定を読み、このプラグインの除外フォルダーも使う。 */
 	settings: () => MyPaletteSettings;
 	fileUsageHistory?: FileUsageScoreSource;
+	commandUsageHistory?: FileUsageScoreSource;
 	/** ブックマークのモードが、ピン留め済みの行に印を付けるために引く。 */
 	bookmarkPins?: BookmarkPinSource;
 	savedSearches: SavedSearches;
@@ -79,7 +80,11 @@ export function createPaletteProviders(
 		options.foldKana,
 		options.openableFilesOnly,
 	);
-	const commandProvider = new CommandProvider(app, options.recentCommandIds);
+	const commandProvider = new CommandProvider(
+		app,
+		options.recentCommandIds,
+		options.commandUsageHistory,
+	);
 	const everythingProvider = new EverythingProvider(
 		app,
 		everythingClient,

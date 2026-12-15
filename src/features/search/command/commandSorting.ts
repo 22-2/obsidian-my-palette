@@ -49,6 +49,7 @@ function matchRank(pluginName: string, actionName: string, query: string): numbe
 export function sortCommandMatches(
 	matches: Array<{ command: Command; fuzzyScore: number }>,
 	query: string,
+	activity: ReadonlyMap<string, number> = new Map(),
 ): Command[] {
 	const ranked: RankedCommand[] = matches.map(({ command, fuzzyScore }) => {
 		const { pluginName, actionName } = commandParts(command.name);
@@ -65,6 +66,7 @@ export function sortCommandMatches(
 			(a, b) =>
 				a.rank - b.rank ||
 				(a.rank === 6 ? b.fuzzyScore - a.fuzzyScore : 0) ||
+				(activity.get(b.command.id) ?? 0) - (activity.get(a.command.id) ?? 0) ||
 				a.actionName.localeCompare(b.actionName, undefined, { sensitivity: "base" }) ||
 				a.pluginName.localeCompare(b.pluginName, undefined, { sensitivity: "base" }) ||
 				a.command.id.localeCompare(b.command.id),

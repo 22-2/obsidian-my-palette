@@ -89,7 +89,10 @@ export class FileUsageHistory implements FileUsageScoreSource {
 	private unavailable = false;
 	private disposed = false;
 
-	constructor(app: App) {
+	constructor(
+		app: App,
+		private readonly databaseName: string = DATABASE_NAMES.fileUsage,
+	) {
 		this.currentVaultId = getVaultId(app);
 	}
 
@@ -147,18 +150,14 @@ export class FileUsageHistory implements FileUsageScoreSource {
 	}
 
 	private getDatabase(): Promise<IDBPDatabase<FileUsageDatabase>> {
-		this.databasePromise ??= openDB<FileUsageDatabase>(
-			DATABASE_NAMES.fileUsage,
-			DATABASE_VERSION,
-			{
-				upgrade(database) {
-					if (!database.objectStoreNames.contains("usage")) {
-						const store = database.createObjectStore("usage", { keyPath: "key" });
-						store.createIndex("byVault", "vaultId");
-					}
-				},
+		this.databasePromise ??= openDB<FileUsageDatabase>(this.databaseName, DATABASE_VERSION, {
+			upgrade(database) {
+				if (!database.objectStoreNames.contains("usage")) {
+					const store = database.createObjectStore("usage", { keyPath: "key" });
+					store.createIndex("byVault", "vaultId");
+				}
 			},
-		);
+		});
 		return this.databasePromise;
 	}
 

@@ -5,6 +5,7 @@
 export const DATABASE_NAMES = {
 	searchHistory: "my-palette-search-history",
 	fileUsage: "my-palette-file-usage",
+	commandUsage: "my-palette-command-usage",
 	recentCommands: "my-palette-recent-commands",
 	recentTags: "my-palette-recent-tags",
 	homeRecent: "my-palette-home-recent",

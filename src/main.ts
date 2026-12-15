@@ -39,6 +39,7 @@ import { t } from "src/i18n";
 import { HomeItems } from "src/features/palette/homeItems";
 import { BookmarkPins } from "src/features/search/bookmark/bookmarkPins";
 import { SavedSearches } from "src/features/palette/SavedSearches";
+import { DATABASE_NAMES } from "src/platform/databaseNames";
 
 export default class MyPalettePlugin extends Plugin {
 	settings: MyPaletteSettings = DEFAULT_SETTINGS;
@@ -80,6 +81,7 @@ export default class MyPalettePlugin extends Plugin {
 	auditProvider!: PaletteProviderInstances["auditProvider"];
 	providers!: PaletteProviderInstances["providers"];
 	private fileUsageHistory?: FileUsageHistory;
+	private commandUsageHistory?: FileUsageHistory;
 	private searchHistory?: SearchHistoryService;
 	private recentCommands?: RecentCommandService;
 	recentTagStore!: RecentTagStore;
@@ -105,6 +107,8 @@ export default class MyPalettePlugin extends Plugin {
 		await this.recentTagStore.load();
 		this.fileUsageHistory = new FileUsageHistory(this.app);
 		await this.fileUsageHistory.load();
+		this.commandUsageHistory = new FileUsageHistory(this.app, DATABASE_NAMES.commandUsage);
+		await this.commandUsageHistory.load();
 		this.homeItems = new HomeItems(this.app);
 		await this.homeItems.load(this.app.workspace.getLastOpenFiles?.() ?? []);
 		this.bookmarkPins = new BookmarkPins(this.app);
@@ -121,6 +125,7 @@ export default class MyPalettePlugin extends Plugin {
 			everythingSettings: () => this.settings.everything,
 			settings: () => this.settings,
 			fileUsageHistory: this.fileUsageHistory,
+			commandUsageHistory: this.commandUsageHistory,
 			bookmarkPins: this.bookmarkPins,
 			savedSearches: this.savedSearches,
 		});
@@ -172,6 +177,7 @@ export default class MyPalettePlugin extends Plugin {
 		void this.recentCommands?.dispose();
 		void this.recentTagStore?.dispose();
 		void this.fileUsageHistory?.dispose();
+		void this.commandUsageHistory?.dispose();
 		void this.homeItems?.dispose();
 		void this.bookmarkPins?.dispose();
 		logger.debug("Plugin unloaded");
@@ -200,6 +206,7 @@ export default class MyPalettePlugin extends Plugin {
 
 	recordCommand(id: string): void {
 		this.recentCommands?.record(id);
+		this.commandUsageHistory?.record(id);
 	}
 
 	recordFileUsage(path: string): void {
