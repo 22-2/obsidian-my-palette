@@ -192,7 +192,6 @@ Obsidian が保持する「最近開いたファイル」を検索候補へ渡�
 - `Tag match` は検索に一致したタグ数を降順で比較する。
 - `Match coverage` は、ファイル名・パス・個々の alias・個々の tag で一致した検索語の文字数を合計して降順で比較する。重複する値は1回だけ数え、OR 条件では合計が最大のブランチだけを使う。
 - AND ブランチの全語がファイル名・パス・alias・tag のいずれかで連続一致する結果は、設定した fuzzy 系 priority より先に置く。
-- `Aliases count` は frontmatter の `aliases` / `alias` の要素数を降順で比較する。
 - 空入力では、検索語に依存する filename / alias / tag / folder path / coverage の match priorities を除外してから同じ設定を適用する。設定した priority がすべて同点の場合は Vault 内の相対パス昇順を使う。
 - 最大50件を表示する。
 

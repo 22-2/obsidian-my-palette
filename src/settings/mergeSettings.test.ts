@@ -183,8 +183,8 @@ describe("マージ設定", () => {
 		});
 
 		expect(settings.file.sortPriorities).toEqual({
-			blank: ["@prior:asc", "Aliases count", "Activity"],
-			input: ["@prior:asc", "Aliases count", "Activity"],
+			blank: ["@prior:asc", "Activity"],
+			input: ["@prior:asc", "Activity"],
 		});
 	});
 

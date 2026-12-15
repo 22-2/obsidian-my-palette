@@ -177,10 +177,6 @@ function comparePriority(
 			return compareActivity(a, b, context);
 		case FILE_SORT_PRIORITIES.lastModified:
 			return compareNumber(a.mtime, b.mtime, "desc");
-		case FILE_SORT_PRIORITIES.aliasesCount:
-			// エイリアスの数は、派生した中心性のシグナルであり、最初のエイリアスの値ではない。
-			// 既定で、少数の多くエイリアスを持つノートが支配しないよう、選択制にする。
-			return compareNumber(a.aliases.length, b.aliases.length, "desc");
 		case FILE_SORT_PRIORITIES.alphabetical:
 			return compareAlphabetical(a, b);
 		case FILE_SORT_PRIORITIES.alphabeticalReverse:

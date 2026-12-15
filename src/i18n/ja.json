@@ -691,7 +691,6 @@
 	"sort.label.lowerPriorFolders": "優先度を下げるフォルダー",
 	"sort.label.activity": "アクティビティ",
 	"sort.label.lastModified": "最終更新日時",
-	"sort.label.aliasesCount": "エイリアスの数",
 	"sort.label.alphabetical": "アルファベット順",
 	"sort.label.alphabeticalReverse": "アルファベット逆順",
 	"audit.provider.foldersInside": "内部に {count} 件のフォルダー",

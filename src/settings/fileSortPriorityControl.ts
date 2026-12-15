@@ -21,7 +21,6 @@ const SORT_PRIORITY_LABELS: Partial<Record<FileSortPriority, string>> = {
 	[FILE_SORT_PRIORITIES.lowerPriorFolders]: t("sort.label.lowerPriorFolders"),
 	[FILE_SORT_PRIORITIES.activity]: t("sort.label.activity"),
 	[FILE_SORT_PRIORITIES.lastModified]: t("sort.label.lastModified"),
-	[FILE_SORT_PRIORITIES.aliasesCount]: t("sort.label.aliasesCount"),
 	[FILE_SORT_PRIORITIES.alphabetical]: t("sort.label.alphabetical"),
 	[FILE_SORT_PRIORITIES.alphabeticalReverse]: t("sort.label.alphabeticalReverse"),
 };

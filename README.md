@@ -289,7 +289,6 @@ Table palette では次の操作ができます。
 | `Lower prior folders`                   | 設定したフォルダー配下を後ろへ送る（下記）                                     |
 | `Activity`                              | 最近開いた順と、時間とともに減衰するパレットの利用履歴を組み合わせる           |
 | `Last modified`                         | 更新日時が新しい                                                               |
-| `Aliases count`                         | alias の数が多い                                                               |
 | `Alphabetical` / `Alphabetical reverse` | ファイル名、次にパスの昇順 / 降順                                              |
 | `@prior` / `@prior:asc`                 | frontmatter の数値 `prior` が小さい                                            |
 | `@prior:desc`                           | frontmatter の数値 `prior` が大きい                                            |

@@ -68,7 +68,6 @@ export const FILE_SORT_PRIORITIES = {
 	lowerPriorFolders: "Lower prior folders",
 	activity: "Activity",
 	lastModified: "Last modified",
-	aliasesCount: "Aliases count",
 	alphabetical: "Alphabetical",
 	alphabeticalReverse: "Alphabetical reverse",
 	prior: "@prior",
@@ -87,7 +86,6 @@ export const FILE_SORT_PRIORITY_LIST = [
 	FILE_SORT_PRIORITIES.lowerPriorFolders,
 	FILE_SORT_PRIORITIES.activity,
 	FILE_SORT_PRIORITIES.lastModified,
-	FILE_SORT_PRIORITIES.aliasesCount,
 	FILE_SORT_PRIORITIES.alphabetical,
 	FILE_SORT_PRIORITIES.alphabeticalReverse,
 ] as const;
