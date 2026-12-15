@@ -12,6 +12,7 @@ function entry(overrides: Partial<FileSearchEntry> = {}): FileSearchEntry {
 		basename: "project-plan",
 		aliases: ["Project roadmap"],
 		keywords: [],
+		properties: {},
 		tags: ["#project", "#work"],
 		extension: "md",
 		text: "project-plan notes/project-plan.md Project roadmap",

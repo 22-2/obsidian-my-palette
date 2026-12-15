@@ -20,6 +20,7 @@ import {
 	normalizeFrontmatterAliases,
 	normalizeFrontmatterKeywords,
 	normalizeFrontmatterPrior,
+	normalizeFrontmatterProperties,
 } from "src/core/frontmatter";
 import {
 	EMPTY_EXCLUDED_FOLDER_SOURCE,
@@ -166,6 +167,7 @@ export class FileProvider implements PaletteProvider<FileResult> {
 			basename: file.basename,
 			aliases: fileAliases,
 			keywords: fileKeywords,
+			properties: normalizeFrontmatterProperties(metadata?.frontmatter),
 			tags: fileTags,
 			prior,
 			extension: file.extension,
@@ -202,6 +204,7 @@ export class FileProvider implements PaletteProvider<FileResult> {
 					basename: ignored.basename,
 					aliases: ignored.aliases,
 					keywords: ignored.keywords,
+					properties: ignored.properties,
 					tags: ignored.tags,
 					prior: ignored.prior,
 					extension: ignored.extension,
@@ -218,7 +221,10 @@ export class FileProvider implements PaletteProvider<FileResult> {
 				entries.push(entry);
 			}
 		}
-		const matchOptions = { foldKana: this.foldKana() };
+		const matchOptions = {
+			foldKana: this.foldKana(),
+			properties: (entry: FileSearchEntry) => entry.properties,
+		};
 		if (!hasPositiveQueryTerms(query)) {
 			// 空の検索と入力した検索は、閲覧の目的が違う。そのため、それぞれが検索時に独自の優先度の
 			// 並びを読み、設定の編集をすぐ反映できるようにする。除外だけのクエリは、順位付けの

@@ -4,6 +4,7 @@ import {
 	parseSearchQuery,
 	positiveTermBranches,
 	type QueryNode,
+	type QueryProperty,
 	type QueryTerm,
 } from "src/core/searchQuery";
 
@@ -39,19 +40,68 @@ function termScore(term: QueryTerm, value: string): number | undefined {
 }
 
 /**
+ * 項目のプロパティの値を引く。undefined は、そのキーを持たないこと。値は照合と同じ形に変換済み。
+ * 渡されない検索では、プロパティの条件も書かれたままの文字列として照合する。
+ */
+type PropertyLookup = (key: string) => readonly string[] | undefined;
+
+/**
+ * クエリのキーは変換と小文字化を済ませた形で届くので、項目のキーにも同じ変換をかけて比べる。
+ * そうしないと、かなの同一視が有効なときに、カタカナのキーが見つからない。
+ */
+function propertyLookup(
+	properties: Readonly<Record<string, readonly string[]>>,
+	prepare: (value: string) => string,
+): PropertyLookup {
+	return (key) => {
+		const wanted = normalize(key);
+		const found = Object.entries(properties).find(
+			([candidate]) => normalize(prepare(candidate)) === wanted,
+		);
+		return found?.[1].map(prepare);
+	};
+}
+
+interface MatchTarget {
+	values: readonly string[];
+	properties?: PropertyLookup;
+}
+
+/**
+ * 値の条件は、ほかの項と同じく、引用されていなければあいまい一致、引用されていれば包含で判定する。
+ * 除外の中では、`containsNode` と同じ理由で常に包含を使う。
+ */
+function matchesProperty(
+	property: QueryProperty,
+	exact: boolean,
+	properties: PropertyLookup,
+): boolean {
+	const values = properties(property.key);
+	if (values === undefined) return false;
+	const { value } = property;
+	if (value === undefined) return true;
+	const needle = normalize(value);
+	return values.some((candidate) =>
+		exact ? normalize(candidate).includes(needle) : fuzzysort.single(value, candidate) !== null,
+	);
+}
+
+/**
  * 除外は単純な包含で判定する。あいまい一致の `!ab` は、`a` の後に `b` が来る値のほとんどを
  * 除外してしまう。それは「ab でない」という意味ではないため。
  */
-function containsNode(node: QueryNode, values: readonly string[]): boolean {
+function containsNode(node: QueryNode, target: MatchTarget): boolean {
 	switch (node.kind) {
 		case "term":
-			return values.some((value) => containsTerm(node, value));
+			if (node.property && target.properties)
+				return matchesProperty(node.property, true, target.properties);
+			return target.values.some((value) => containsTerm(node, value));
 		case "not":
-			return !containsNode(node.operand, values);
+			return !containsNode(node.operand, target);
 		case "and":
-			return node.operands.every((operand) => containsNode(operand, values));
+			return node.operands.every((operand) => containsNode(operand, target));
 		case "or":
-			return node.operands.some((operand) => containsNode(operand, values));
+			return node.operands.some((operand) => containsNode(operand, target));
 	}
 }
 
@@ -67,21 +117,27 @@ function bestScore(scores: readonly (number | undefined)[]): number | undefined 
  * AND は各オペランドのスコアを足し、OR は最良の代わりの候補を残す。そのため、関係のない代わりの候補が
  * 足し合わされることはない。除外は絞り込むだけで、スコアには寄与しない。
  */
-function matchNode(node: QueryNode, values: readonly string[]): NodeMatch | undefined {
+function matchNode(node: QueryNode, target: MatchTarget): NodeMatch | undefined {
+	const { values } = target;
 	switch (node.kind) {
 		case "term": {
+			// プロパティの条件は絞り込むだけで、除外と同じくスコアには寄与しない。
+			if (node.property && target.properties)
+				return matchesProperty(node.property, node.exact, target.properties)
+					? { score: 0, fieldScores: values.map(() => undefined) }
+					: undefined;
 			const fieldScores = values.map((value) => termScore(node, value));
 			const score = bestScore(fieldScores);
 			return score === undefined ? undefined : { score, fieldScores };
 		}
 		case "not":
-			return containsNode(node.operand, values)
+			return containsNode(node.operand, target)
 				? undefined
 				: { score: 0, fieldScores: values.map(() => undefined) };
 		case "and": {
 			const matches: NodeMatch[] = [];
 			for (const operand of node.operands) {
-				const match = matchNode(operand, values);
+				const match = matchNode(operand, target);
 				if (!match) return undefined;
 				matches.push(match);
 			}
@@ -98,7 +154,7 @@ function matchNode(node: QueryNode, values: readonly string[]): NodeMatch | unde
 			};
 		}
 		case "or": {
-			const matches = node.operands.flatMap((operand) => matchNode(operand, values) ?? []);
+			const matches = node.operands.flatMap((operand) => matchNode(operand, target) ?? []);
 			if (matches.length === 0) return undefined;
 			return {
 				score: Math.max(...matches.map(({ score }) => score)),
@@ -160,9 +216,14 @@ export function fuzzyMatchCoverage(query: string, values: readonly string[]): nu
 	}, 0);
 }
 
-export interface FuzzyQueryOptions {
+export interface FuzzyQueryOptions<T = unknown> {
 	/** ひらがなとカタカナを同じ文字として扱う。クエリと検索対象の両方に同じ変換をかける。 */
 	foldKana?: boolean;
+	/**
+	 * `[key]` と `[key:value]` を評価するための、項目のプロパティ。キーは大文字・小文字を区別せずに引く。
+	 * 渡さない検索では、それらの条件も書かれたままの文字列として照合する。
+	 */
+	properties?: (item: T) => Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -174,7 +235,7 @@ export function searchFuzzyQueryWithFieldScores<T>(
 	query: string,
 	items: readonly T[],
 	keys: readonly ((item: T) => string)[],
-	options: FuzzyQueryOptions = {},
+	options: FuzzyQueryOptions<T> = {},
 ): FuzzyQueryFieldMatch<T>[] {
 	// Why: 変換は入口で一度だけかける。以降の照合は、クエリと値の両方が同じ形の文字列を比べる。
 	const prepare = matchPreparer(options.foldKana);
@@ -184,10 +245,12 @@ export function searchFuzzyQueryWithFieldScores<T>(
 
 	return items
 		.flatMap((obj) => {
-			const match = matchNode(
-				node,
-				keys.map((key) => prepare(key(obj))),
-			);
+			const match = matchNode(node, {
+				values: keys.map((key) => prepare(key(obj))),
+				properties: options.properties
+					? propertyLookup(options.properties(obj), prepare)
+					: undefined,
+			});
 			return match ? [{ obj, ...match }] : [];
 		})
 		.sort((a, b) => b.score - a.score);
@@ -198,7 +261,7 @@ export function searchFuzzyQuery<T>(
 	query: string,
 	items: readonly T[],
 	keys: readonly ((item: T) => string)[],
-	options: FuzzyQueryOptions = {},
+	options: FuzzyQueryOptions<T> = {},
 ): FuzzyQueryMatch<T>[] {
 	return searchFuzzyQueryWithFieldScores(query, items, keys, options).map(({ obj, score }) => ({
 		obj,

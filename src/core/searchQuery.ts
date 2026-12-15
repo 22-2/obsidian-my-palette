@@ -6,6 +6,7 @@
  * - `!`: NOT。項の先頭にだけ付く(`hello!` はリテラルのまま)
  * - `<` `>`: グループ化
  * - `"..."`: 文字どおりの検索。あいまい一致ではなく、連続した部分文字列として一致させる
+ * - `[key]` `[key:value]`: プロパティの条件。対応する検索だけが評価し、ほかでは文字どおりの項になる
  *
  * 普通のクエリはこれらの演算子に触れず、入力の途中の文字列(`!`、`a |`、閉じていない `<` や `"`)は、
  * 失敗せずにそこまでで完成している部分として解析する。`path:` のような新しい構文は `readTerm` と
@@ -17,6 +18,15 @@ export interface QueryTerm {
 	readonly text: string;
 	/** 一部でも引用されていれば true。その項は連続した部分文字列として一致する。 */
 	readonly exact: boolean;
+	/** `[key]` か `[key:value]` と書かれた項。`text` は書かれたままの文字列を保つ。 */
+	readonly property?: QueryProperty;
+}
+
+export interface QueryProperty {
+	/** 小文字にそろえたキー。Obsidian はプロパティ名の大文字・小文字を区別しないため。 */
+	readonly key: string;
+	/** 値の条件。ないときは、キーを持つことだけを求める。 */
+	readonly value?: string;
 }
 
 export interface QueryNot {
@@ -37,7 +47,12 @@ export interface QueryOr {
 export type QueryNode = QueryTerm | QueryNot | QueryAnd | QueryOr;
 
 type Token =
-	| { readonly type: "term"; readonly text: string; readonly exact: boolean }
+	| {
+			readonly type: "term";
+			readonly text: string;
+			readonly exact: boolean;
+			readonly property?: QueryProperty;
+	  }
 	| { readonly type: "space" | "or" | "not" | "open" | "close" };
 
 function isSpace(char: string): boolean {
@@ -51,6 +66,23 @@ function isSpace(char: string): boolean {
 function isTermEnd(query: string, index: number): boolean {
 	const next = query[index];
 	return next === undefined || isSpace(next) || next === "|" || next === ">";
+}
+
+// 閉じていない `[status:d` も、入力の途中の条件として扱う。
+const PROPERTY_PATTERN = /^\[([^:\]]+)(?::([^\]]*))?\]?$/;
+
+/**
+ * 引用されていない `[` で始まる項だけを、プロパティの条件として読む。`"[a:b]"` は文字どおりに検索できる。
+ * キーや値の中の引用符は外したうえで、`text` と同じく `exact` に反映される。
+ */
+function propertyOf(text: string, startsUnquoted: boolean): QueryProperty | undefined {
+	if (!startsUnquoted) return undefined;
+	const match = PROPERTY_PATTERN.exec(text);
+	if (!match) return undefined;
+	const key = match[1].trim().toLocaleLowerCase();
+	if (!key) return undefined;
+	const value = match[2]?.trim();
+	return value ? { key, value } : { key };
 }
 
 function readTerm(query: string, start: number, depth: number): { token: Token; end: number } {
@@ -73,7 +105,11 @@ function readTerm(query: string, start: number, depth: number): { token: Token; 
 		text += char;
 		index++;
 	}
-	return { token: { type: "term", text, exact }, end: index };
+	const property = propertyOf(text, query[start] === "[");
+	return {
+		token: property ? { type: "term", text, exact, property } : { type: "term", text, exact },
+		end: index,
+	};
 }
 
 function tokenize(query: string): Token[] {
@@ -184,7 +220,14 @@ class Parser {
 			}
 			case "term":
 				this.index++;
-				return { kind: "term", text: token.text, exact: token.exact };
+				return token.property
+					? {
+							kind: "term",
+							text: token.text,
+							exact: token.exact,
+							property: token.property,
+						}
+					: { kind: "term", text: token.text, exact: token.exact };
 			default:
 				return undefined;
 		}
@@ -209,7 +252,8 @@ export function parseSearchQuery(query: string): QueryNode | undefined {
 function positiveBranchesOf(node: QueryNode): QueryTerm[][] {
 	switch (node.kind) {
 		case "term":
-			return [[node]];
+			// プロパティの条件は絞り込むだけなので、除外と同じく順位付けと強調表示に寄与しない。
+			return node.property ? [[]] : [[node]];
 		case "not":
 			return [[]];
 		case "or":
@@ -237,7 +281,7 @@ export function positiveTermBranches(query: string): string[][] {
 		.map((terms) => terms.map(({ text }) => text));
 }
 
-/** 一致に寄与しうるすべての項。 */
+/** 一致に寄与しうるすべての項。プロパティの条件は含まない。 */
 export function positiveQueryTerms(query: string): string[] {
 	return positiveTermBranches(query).flat();
 }
@@ -245,7 +289,7 @@ export function positiveQueryTerms(query: string): string[] {
 function collectTerms(node: QueryNode): QueryTerm[] {
 	switch (node.kind) {
 		case "term":
-			return [node];
+			return node.property ? [] : [node];
 		case "not":
 			return collectTerms(node.operand);
 		case "and":
@@ -254,7 +298,7 @@ function collectTerms(node: QueryNode): QueryTerm[] {
 	}
 }
 
-/** クエリのすべての項。除外された項も含む。 */
+/** クエリのすべての項。除外された項も含み、プロパティの条件は含まない。 */
 export function allQueryTerms(query: string): string[] {
 	const node = parseSearchQuery(query);
 	return node ? collectTerms(node).map(({ text }) => text) : [];

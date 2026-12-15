@@ -139,3 +139,52 @@ describe("検索ファジークエリ", () => {
 		expect(byAlias?.fieldScores[1]).toEqual(expect.any(Number));
 	});
 });
+
+describe("プロパティの条件の照合", () => {
+	interface Note {
+		name: string;
+		properties: Record<string, string[]>;
+	}
+	const notes: Note[] = [
+		{ name: "alpha", properties: { Status: ["done"], tags: ["a", "b"] } },
+		{ name: "beta", properties: { status: ["in progress"], draft: [] } },
+		{ name: "gamma", properties: {} },
+		{ name: "ステータス表", properties: { ステータス: ["カンリョウ"] } },
+	];
+	const search = (query: string, foldKana = false) =>
+		searchFuzzyQuery(query, notes, [(note) => note.name], {
+			foldKana,
+			properties: (note) => note.properties,
+		}).map(({ obj }) => obj.name);
+
+	it("キーの有無と値で絞り込み、キーの大文字・小文字は区別しません", () => {
+		expect(search("[status]")).toEqual(["alpha", "beta"]);
+		expect(search("[draft]")).toEqual(["beta"]);
+		expect(search("[status:done]")).toEqual(["alpha"]);
+		expect(search("[tags:b]")).toEqual(["alpha"]);
+	});
+
+	it("引用された値は連続した部分文字列として一致します", () => {
+		expect(search("[status:prgs]")).toEqual(["beta"]);
+		expect(search('[status:"prgs"]')).toEqual([]);
+		expect(search('[status:"in progress"]')).toEqual(["beta"]);
+	});
+
+	it("否定、OR、ほかの項と組み合わせられます", () => {
+		expect(search("![status]")).toEqual(["gamma", "ステータス表"]);
+		expect(search("[status:done]|[draft]")).toEqual(["alpha", "beta"]);
+		expect(search("al [status]")).toEqual(["alpha"]);
+		expect(search("be [status:done]")).toEqual([]);
+	});
+
+	it("かなの同一視をキーと値にもかけます", () => {
+		expect(search("[すてーたす:かんりょう]", true)).toEqual(["ステータス表"]);
+		expect(search("[すてーたす:かんりょう]")).toEqual([]);
+	});
+
+	it("プロパティを渡さない検索では、書かれたままの文字列として照合します", () => {
+		expect(
+			searchFuzzyQuery("[x]", ["a[x]b", "x"], [(value) => value]).map(({ obj }) => obj),
+		).toEqual(["a[x]b"]);
+	});
+});

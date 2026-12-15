@@ -46,6 +46,8 @@ export interface FileMatch<T extends SortableFileEntry> extends FileMatchSignals
 export interface FileSearchEntry extends SortableFileEntry {
 	file?: TFile;
 	keywords: string[];
+	/** `[key]` と `[key:value]` の検索に使う、フロントマターのキーと値の文字列。 */
+	properties: Readonly<Record<string, readonly string[]>>;
 	tags: string[];
 	extension: string;
 	text: string;

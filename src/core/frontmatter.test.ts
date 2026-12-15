@@ -3,6 +3,7 @@ import {
 	mergeFrontmatterTags,
 	normalizeFrontmatterAliases,
 	normalizeFrontmatterKeywords,
+	normalizeFrontmatterProperties,
 	normalizeFrontmatterTags,
 	removeFrontmatterTags,
 } from "src/core/frontmatter";
@@ -58,5 +59,30 @@ describe("Frontmatterタグをマージする", () => {
 			"a",
 			"b",
 		]);
+	});
+});
+
+describe("フロントマターのプロパティの正規化", () => {
+	it("値を検索できる文字列の一覧にし、値のないキーも残します", () => {
+		expect(
+			normalizeFrontmatterProperties({
+				status: "done",
+				count: 3,
+				published: false,
+				tags: ["a", 1, null, ""],
+				empty: null,
+				nested: { a: 1 },
+				link: "[[Note]]",
+			}),
+		).toEqual({
+			status: ["done"],
+			count: ["3"],
+			published: ["false"],
+			tags: ["a", "1"],
+			empty: [],
+			nested: [],
+			link: ["[[Note]]"],
+		});
+		expect(normalizeFrontmatterProperties(undefined)).toEqual({});
 	});
 });
