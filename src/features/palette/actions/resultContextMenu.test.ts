@@ -226,6 +226,29 @@ it("コマンドに対するメイン ウィンドウのファイル ナビゲ�
 	expect(f.actions.has("コマンドを実行")).toBe(true);
 });
 
+it("コマンドの名前と ID をそれぞれコピーします", async () => {
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	vi.stubGlobal("navigator", { clipboard: { writeText } });
+	try {
+		const f = fixture(true);
+		const result: PaletteResult = {
+			id: "editor:toggle-bold",
+			mode: "command",
+			primary: "Editor: Toggle bold",
+			secondary: "editor:toggle-bold",
+			icon: "play",
+			commandId: "editor:toggle-bold",
+		};
+		populatePaletteResultMenu({ ...f.options, result, selectedItems: [result] });
+		f.actions.get("名前をコピー")!();
+		f.actions.get("コマンド ID をコピー")!();
+		await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+		expect(writeText.mock.calls).toEqual([["Editor: Toggle bold"], ["editor:toggle-bold"]]);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
 it("デスクトップ上のファイル結果に対する外部オープンアクションを提供します", async () => {
 	const f = fixture(false);
 	populatePaletteResultMenu({

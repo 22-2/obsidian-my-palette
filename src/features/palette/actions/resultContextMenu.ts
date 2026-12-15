@@ -37,7 +37,7 @@ import { populatePropertyMenu } from "src/features/properties/propertyMenu";
 import { populateGitFileMenu } from "src/features/git/gitUi";
 import { openPluginSettings } from "src/features/search/plugin/pluginSettings";
 import { logger } from "src/core/logger";
-import { t } from "src/i18n";
+import { t, type MessageKey } from "src/i18n";
 import { ICONS } from "src/core/icons";
 import { homeItemId } from "src/features/palette/homeItems";
 import {
@@ -73,12 +73,13 @@ interface PaletteResultMenuOptions {
 	isHome?: boolean;
 }
 
-async function copyCommandId(commandId: string): Promise<void> {
+/** コマンドの名前や ID をクリップボードへ入れ、コピーした内容を通知する。 */
+async function copyCommandText(value: string, copiedKey: MessageKey): Promise<void> {
 	try {
-		await navigator.clipboard.writeText(commandId);
-		new Notice(t("menu.commandIdCopied"));
+		await navigator.clipboard.writeText(value);
+		new Notice(t(copiedKey));
 	} catch (error) {
-		logger.error("Failed to copy the command ID", error);
+		logger.error("Failed to copy the command text", error);
 		new Notice(t("clipboard.copyPathFailed"));
 	}
 }
@@ -282,10 +283,17 @@ export function populatePaletteResultMenu({
 		menu.addSeparator();
 		menu.addItem((item) =>
 			item
+				.setTitle(t("menu.copyCommandName"))
+				.setIcon("copy")
+				.setAccessKey("N")
+				.onClick(() => void copyCommandText(result.primary, "menu.commandNameCopied")),
+		);
+		menu.addItem((item) =>
+			item
 				.setTitle(t("menu.copyCommandId"))
 				.setIcon("copy")
 				.setAccessKey("C")
-				.onClick(() => void copyCommandId(result.commandId)),
+				.onClick(() => void copyCommandText(result.commandId, "menu.commandIdCopied")),
 		);
 		return;
 	}

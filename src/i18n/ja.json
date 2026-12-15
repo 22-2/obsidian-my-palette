@@ -456,6 +456,8 @@
 	"menu.focusTab": "タブにフォーカス",
 	"menu.duplicateTab": "タブを複製",
 	"menu.runCommand": "コマンドを実行",
+	"menu.copyCommandName": "名前をコピー",
+	"menu.commandNameCopied": "コマンドの名前をコピーしました。",
 	"menu.copyCommandId": "コマンド ID をコピー",
 	"menu.commandIdCopied": "コマンド ID をコピーしました。",
 	"menu.enterMode": "モードに入る",
