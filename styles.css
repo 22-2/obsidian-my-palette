@@ -810,9 +810,18 @@
 	font-size: 0.82em;
 }
 
+/*
+ * Why: 複数選択の一覧では、マウスを乗せても選択は動かない。ホバーを選択と同じ色にすると、
+ * Ctrl+クリックで選択を外した行が、マウスが乗っている間は選択中に見えてしまう。
+ * そのため、ホバーは選択より薄い色にする。
+ */
 .my-palette-suggest-modal .suggestion-item:hover,
+.my-palette-panel .suggestion-item:hover {
+	background-color: var(--background-modifier-hover) !important;
+	color: var(--text-normal);
+}
+
 .my-palette-suggest-modal .suggestion-item.is-selected,
-.my-palette-panel .suggestion-item:hover,
 .my-palette-panel .suggestion-item.is-selected {
 	/* Why: the theme hover token is too subtle for a multi-selection preview. */
 	background-color: color-mix(
@@ -837,6 +846,16 @@
 .my-palette-suggest-modal .suggestion-item.is-active,
 .my-palette-panel .suggestion-item.is-active {
 	box-shadow: inset 2px 0 var(--interactive-accent);
+}
+
+/*
+ * Why: 複数選択の一覧では、カーソルと選択が別々になる。選択していない行でもカーソルの
+ * 位置がわかるよう、枠線で示す。
+ */
+.my-palette-panel [aria-multiselectable="true"] .suggestion-item.is-active {
+	box-shadow:
+		inset 2px 0 var(--interactive-accent),
+		inset 0 0 0 1px var(--interactive-accent);
 }
 
 .my-palette-panel--view .my-palette-suggestion__main {
