@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createFileMatch,
 	fileSearchKeys,
+	matchingProperties,
 	type FileSearchEntry,
 } from "src/features/search/file/fileMatch";
 import { searchFuzzyQueryWithFieldScores } from "src/core/fuzzyQuery";
@@ -133,5 +134,40 @@ describe("ファイル一致シグナルの構造", () => {
 			matchedTags: ["#project"],
 		});
 		expect(match.matchCoverage).toBeGreaterThan(0);
+	});
+});
+
+describe("一致したプロパティ", () => {
+	const note = entry({
+		properties: { Status: ["done"], tags: ["a", "b"], draft: [], ステータス: ["カンリョウ"] },
+	});
+
+	it("条件に一致したキーと値を、書かれたままの表記で返します", () => {
+		expect(matchingProperties(note, "[status:done]")).toEqual(["Status: done"]);
+		expect(matchingProperties(note, "[tags]")).toEqual(["tags: a, b"]);
+		expect(matchingProperties(note, "[tags:b]")).toEqual(["tags: b"]);
+		expect(matchingProperties(note, "[draft]")).toEqual(["draft"]);
+	});
+
+	it("除外した条件と一致しない条件は出さず、OR の枝は一致したものだけ出します", () => {
+		expect(matchingProperties(note, "![draft]")).toEqual([]);
+		expect(matchingProperties(note, "[status:wip]|[draft]")).toEqual(["draft"]);
+		expect(matchingProperties(note, "plan")).toEqual([]);
+	});
+
+	it("かなの同一視をかけて照合し、表示は元の表記のままにします", () => {
+		expect(matchingProperties(note, "[すてーたす:かんりょう]", { foldKana: true })).toEqual([
+			"ステータス: カンリョウ",
+		]);
+	});
+
+	it("一致したプロパティを一致の結果に含めます", () => {
+		const [match] = searchFuzzyQueryWithFieldScores("[status]", [note], fileSearchKeys(false), {
+			properties: (item) => item.properties,
+		});
+		expect(
+			createFileMatch(match, "[status]", { tagOnlyQuery: false, usesMatchCoverage: false })
+				.matchedProperties,
+		).toEqual(["Status: done"]);
 	});
 });

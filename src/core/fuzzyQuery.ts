@@ -79,11 +79,47 @@ function matchesProperty(
 	const values = properties(property.key);
 	if (values === undefined) return false;
 	const { value } = property;
-	if (value === undefined) return true;
-	const needle = normalize(value);
-	return values.some((candidate) =>
-		exact ? normalize(candidate).includes(needle) : fuzzysort.single(value, candidate) !== null,
+	return value === undefined || values.some((candidate) => valueMatches(value, candidate, exact));
+}
+
+function valueMatches(value: string, candidate: string, exact: boolean): boolean {
+	return exact
+		? normalize(candidate).includes(normalize(value))
+		: fuzzysort.single(value, candidate) !== null;
+}
+
+export interface MatchedProperty {
+	/** 項目に書かれたままのキー。 */
+	key: string;
+	/** 条件に一致した値。値の条件がなければ、そのキーのすべての値。 */
+	values: string[];
+}
+
+/**
+ * プロパティの条件に一致した、項目の元のキーと値を返す。表示には変換前の表記を使うので、
+ * 照合だけを変換後の文字列で行う。
+ */
+export function matchedProperty(
+	term: QueryTerm,
+	properties: Readonly<Record<string, readonly string[]>>,
+	options: Pick<FuzzyQueryOptions, "foldKana"> = {},
+): MatchedProperty | undefined {
+	const { property } = term;
+	if (!property) return undefined;
+	const prepare = matchPreparer(options.foldKana);
+	const wanted = normalize(prepare(property.key));
+	const found = Object.entries(properties).find(
+		([candidate]) => normalize(prepare(candidate)) === wanted,
 	);
+	if (!found) return undefined;
+	const [key, values] = found;
+	const { value } = property;
+	if (value === undefined) return { key, values: [...values] };
+	const preparedValue = prepare(value);
+	const matched = values.filter((candidate) =>
+		valueMatches(preparedValue, prepare(candidate), term.exact),
+	);
+	return matched.length ? { key, values: matched } : undefined;
 }
 
 /**

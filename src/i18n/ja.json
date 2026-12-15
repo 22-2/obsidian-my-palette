@@ -299,6 +299,7 @@
 	"mode.alias.taken": "\"{alias}\" はほかのモードですでに使われています。",
 	"palette.matched.tags": "タグ: {tags}",
 	"palette.matched.keywords": "キーワード: {keywords}",
+	"palette.matched.properties": "プロパティ:\n{properties}",
 	"palette.badge.outsideVault": "Vault の外",
 	"palette.badge.externalEditor": "外部エディター",
 	"palette.badge.folder": "フォルダー",

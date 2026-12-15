@@ -286,6 +286,24 @@ export function positiveQueryTerms(query: string): string[] {
 	return positiveTermBranches(query).flat();
 }
 
+function collectPositiveProperties(node: QueryNode): QueryTerm[] {
+	switch (node.kind) {
+		case "term":
+			return node.property ? [node] : [];
+		case "not":
+			return [];
+		case "and":
+		case "or":
+			return node.operands.flatMap(collectPositiveProperties);
+	}
+}
+
+/** 除外されていないプロパティの条件。一致したプロパティを結果に表示するために使う。 */
+export function positivePropertyTerms(query: string): QueryTerm[] {
+	const node = parseSearchQuery(query);
+	return node ? collectPositiveProperties(node) : [];
+}
+
 function collectTerms(node: QueryNode): QueryTerm[] {
 	switch (node.kind) {
 		case "term":

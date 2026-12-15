@@ -96,9 +96,14 @@ describe("ファイルプロバイダーのボールトイベント処理", () =
 		const provider = createProvider();
 		const request = { mode: "file" as const };
 		expect(await provider.search({ ...request, query: "[status:done]" })).toMatchObject([
-			{ vaultPath: "untitled.md" },
+			{ vaultPath: "untitled.md", matchedProperties: ["status: done"] },
 		]);
-		expect(await provider.search({ ...request, query: "untitled [status]" })).toHaveLength(1);
+		expect(await provider.search({ ...request, query: "untitled [status]" })).toMatchObject([
+			{ matchedProperties: ["status: done"] },
+		]);
+		expect(await provider.search({ ...request, query: "untitled" })).toMatchObject([
+			{ matchedProperties: undefined },
+		]);
 		expect(await provider.search({ ...request, query: "[status:wip]" })).toHaveLength(0);
 		frontmatter = { status: "wip" };
 		metadataHandlers.get("changed")?.(files[0] as never);

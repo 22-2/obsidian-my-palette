@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	allQueryTerms,
 	parseSearchQuery,
+	positivePropertyTerms,
 	positiveQueryTerms,
 	positiveTermBranches,
 } from "src/core/searchQuery";
@@ -126,5 +127,16 @@ describe("プロパティの条件の解析", () => {
 		expect(positiveTermBranches(query)).toEqual([["plan"], ["plan"]]);
 		expect(allQueryTerms(query)).toEqual(["plan"]);
 		expect(positiveQueryTerms("[status:done]")).toEqual([]);
+	});
+});
+
+describe("除外されていないプロパティの条件", () => {
+	it("否定の外にあるプロパティの条件だけを返します", () => {
+		expect(
+			positivePropertyTerms("plan <[status:done]|[draft]> ![archived]").map(
+				({ property }) => property,
+			),
+		).toEqual([{ key: "status", value: "done" }, { key: "draft" }]);
+		expect(positivePropertyTerms("plan")).toEqual([]);
 	});
 });
