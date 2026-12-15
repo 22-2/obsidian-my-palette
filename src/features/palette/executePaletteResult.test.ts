@@ -162,7 +162,7 @@ describe("メモの開始フォーカス", () => {
 		Object.assign(f.leaf, { view });
 		await executePaletteResult(f.plugin, result("everything", f.file), "primary", {
 			...f.options,
-			searchQuery: "content:約束",
+			search: { mode: "everything", query: "content:約束" },
 		});
 		const ranges = [
 			{ from: { line: 0, ch: 4 }, to: { line: 0, ch: 6 } },
@@ -170,6 +170,35 @@ describe("メモの開始フォーカス", () => {
 		];
 		expect(editor.scrollIntoView).toHaveBeenCalledWith(ranges[0], true);
 		await vi.waitFor(() => expect(highlightSearchMatches).toHaveBeenCalledWith(ranges));
+	});
+
+	it("プロパティ欄がなければ、ノートの [key:value] に一致したフロントマターの行を強調する", async () => {
+		const f = fixture();
+		const highlightSearchMatches = vi.fn();
+		const lines = ["---", "status: done", "title: x", "---", "body"];
+		const editor = {
+			getValue: () => lines.join("\n"),
+			getLine: (line: number) => lines[line],
+			scrollIntoView: vi.fn(),
+		};
+		const containerEl = {
+			ownerDocument: { defaultView: { requestAnimationFrame: (run: () => void) => run() } },
+			querySelectorAll: () => [],
+		};
+		const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
+			editor,
+			containerEl,
+			getMode: () => "source",
+			editMode: { highlightSearchMatches },
+		});
+		Object.assign(f.leaf, { view });
+		await executePaletteResult(f.plugin, result("file", f.file), "primary", {
+			...f.options,
+			search: { mode: "file", query: "[status:done]" },
+		});
+		const range = { from: { line: 1, ch: 0 }, to: { line: 1, ch: 12 } };
+		expect(editor.scrollIntoView).toHaveBeenCalledWith(range, true);
+		await vi.waitFor(() => expect(highlightSearchMatches).toHaveBeenCalledWith([range]));
 	});
 
 	it("要求されたターゲットが固定されている場合にフォールバック リーフに焦点を当てます", async () => {

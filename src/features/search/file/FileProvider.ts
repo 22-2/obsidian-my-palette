@@ -20,6 +20,7 @@ import {
 	normalizeFrontmatterAliases,
 	normalizeFrontmatterKeywords,
 	normalizeFrontmatterPrior,
+	normalizeFrontmatterProperties,
 } from "src/core/frontmatter";
 import {
 	EMPTY_EXCLUDED_FOLDER_SOURCE,
@@ -30,6 +31,8 @@ import { isExtensionOpenable } from "src/platform/obsidianInternals";
 import {
 	createFileMatch,
 	fileSearchKeys,
+	matchingProperties,
+	type FileMatch,
 	type FileSearchEntry,
 } from "src/features/search/file/fileMatch";
 import { sortFileMatches, sortFilesWithoutQuery } from "src/features/search/file/fileSorting";
@@ -166,6 +169,7 @@ export class FileProvider implements PaletteProvider<FileResult> {
 			basename: file.basename,
 			aliases: fileAliases,
 			keywords: fileKeywords,
+			properties: normalizeFrontmatterProperties(metadata?.frontmatter),
 			tags: fileTags,
 			prior,
 			extension: file.extension,
@@ -202,6 +206,7 @@ export class FileProvider implements PaletteProvider<FileResult> {
 					basename: ignored.basename,
 					aliases: ignored.aliases,
 					keywords: ignored.keywords,
+					properties: ignored.properties,
 					tags: ignored.tags,
 					prior: ignored.prior,
 					extension: ignored.extension,
@@ -218,7 +223,10 @@ export class FileProvider implements PaletteProvider<FileResult> {
 				entries.push(entry);
 			}
 		}
-		const matchOptions = { foldKana: this.foldKana() };
+		const matchOptions = {
+			foldKana: this.foldKana(),
+			properties: (entry: FileSearchEntry) => entry.properties,
+		};
 		if (!hasPositiveQueryTerms(query)) {
 			// 空の検索と入力した検索は、閲覧の目的が違う。そのため、それぞれが検索時に独自の優先度の
 			// 並びを読み、設定の編集をすぐ反映できるようにする。除外だけのクエリは、順位付けの
@@ -236,7 +244,12 @@ export class FileProvider implements PaletteProvider<FileResult> {
 				usageScores,
 				this.demotedPriorFolders(),
 			);
-			return files.map((entry) => this.result(entry));
+			// プロパティの条件だけのクエリもここに来るので、一致したプロパティはここでも求める。
+			return files.map((entry) =>
+				this.result(entry, {
+					matchedProperties: matchingProperties(entry, query, matchOptions),
+				}),
+			);
 		}
 		// ブール演算子はローカルで解決する。Everything は、同じ構文をすでに持って解釈しているので、意図的に触れない。
 		const tagOnlyQuery = isTagOnlyQuery(query);
@@ -265,14 +278,20 @@ export class FileProvider implements PaletteProvider<FileResult> {
 			this.demotedPriorFolders(),
 		).map((entry) => {
 			const match = matchesByPath.get(entry.path);
-			return this.result(entry, match?.matchedTags, match?.matchedKeywords);
+			return this.result(entry, match ?? {});
 		});
 	}
 
 	private result(
 		entry: FileSearchEntry,
-		matchedTags?: readonly string[],
-		matchedKeywords?: readonly string[],
+		{
+			matchedTags,
+			matchedKeywords,
+			matchedProperties,
+		}: Pick<
+			FileMatch<FileSearchEntry>,
+			"matchedTags" | "matchedKeywords" | "matchedProperties"
+		> = {},
 	): FileResult {
 		return {
 			id: entry.path,
@@ -285,6 +304,7 @@ export class FileProvider implements PaletteProvider<FileResult> {
 			ignored: entry.ignored,
 			matchedTags: matchedTags?.length ? [...matchedTags] : undefined,
 			matchedKeywords: matchedKeywords?.length ? [...matchedKeywords] : undefined,
+			matchedProperties: matchedProperties?.length ? [...matchedProperties] : undefined,
 			// 表の並べ替えは、インデックスされたファイルと Obsidian の除外ファイルで同じメタデータを使う必要がある。
 			mtime: entry.mtime,
 			prior: entry.prior,

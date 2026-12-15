@@ -21,7 +21,8 @@ import { logger } from "src/core/logger";
 export type { IgnoredNoteIndexEntry } from "src/features/ignored-notes/ignoredNoteEntry";
 
 const DATABASE_VERSION = 1;
-const INDEX_SCHEMA_VERSION = 4;
+// 5: 項目にプロパティを足した。古い索引は読み直す。
+const INDEX_SCHEMA_VERSION = 5;
 const INDEX_TTL_MS = 24 * 60 * 60 * 1000;
 const SCAN_CONCURRENCY = 8;
 const PROGRESS_INTERVAL = 250;
@@ -213,13 +214,14 @@ export class IgnoredNoteIndex {
 				parts.extension === "md" ? await this.app.vault.adapter.read(path) : undefined;
 			const frontmatter =
 				content === undefined
-					? { aliases: [], keywords: [], tags: [] }
+					? { aliases: [], keywords: [], properties: {}, tags: [] }
 					: parseIgnoredNoteFrontmatter(content);
 			return {
 				path,
 				...parts,
 				aliases: frontmatter.aliases,
 				keywords: frontmatter.keywords,
+				properties: frontmatter.properties,
 				tags: frontmatter.tags,
 				prior: frontmatter.prior,
 				mtime: stat.mtime,
@@ -267,6 +269,7 @@ export class IgnoredNoteIndex {
 			extension: entry.extension,
 			aliases: entry.aliases,
 			keywords: entry.keywords,
+			properties: entry.properties,
 			tags: entry.tags,
 			prior: entry.prior,
 			mtime: entry.mtime,

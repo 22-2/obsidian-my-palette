@@ -63,6 +63,7 @@ vi.mock("src/features/ignored-notes/ignoredNoteEntry", () => ({
 	parseIgnoredNoteFrontmatter: () => ({
 		aliases: ["Alias"],
 		keywords: ["keyword"],
+		properties: {},
 		tags: ["tag"],
 		prior: 2,
 	}),

@@ -115,6 +115,7 @@ export abstract class BaseSuggestModal<T> extends Modal {
 			digitRows: this.handlesDigitRows() ? (items) => this.digitRows(items) : undefined,
 			onModeChipClick: () => this.onModeChipClick(),
 			sectionOf: (item) => this.sectionOf(item),
+			pairsBrackets: () => this.pairsBrackets(),
 		});
 		this.panel.selected = defaultValue ?? null;
 		this.inputEl = this.panel.inputEl;
@@ -240,6 +241,11 @@ export abstract class BaseSuggestModal<T> extends Modal {
 	protected onSelectionModalOpen(): void {}
 
 	protected handlesSuggestionPreview(): boolean {
+		return false;
+	}
+
+	/** 入力欄で角括弧を対にするかどうか。プロパティの条件を書ける検索だけが真を返す。 */
+	protected pairsBrackets(): boolean {
 		return false;
 	}
 

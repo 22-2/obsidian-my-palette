@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	allQueryTerms,
 	parseSearchQuery,
+	positivePropertyTerms,
 	positiveQueryTerms,
 	positiveTermBranches,
 } from "src/core/searchQuery";
@@ -85,5 +86,57 @@ describe("クエリ用語ビュー", () => {
 
 	it("除外された用語も含めたすべての用語をリストします", () => {
 		expect(allQueryTerms("a !<b c> d|e")).toEqual(["a", "b", "c", "d", "e"]);
+	});
+});
+
+describe("プロパティの条件の解析", () => {
+	it("`[key]` と `[key:value]` をプロパティの項として読み、キーを小文字にそろえます", () => {
+		expect(parseSearchQuery("[Status]")).toEqual({
+			...term("[Status]"),
+			property: { key: "status" },
+		});
+		expect(parseSearchQuery("[status:done]")).toEqual({
+			...term("[status:done]"),
+			property: { key: "status", value: "done" },
+		});
+	});
+
+	it("引用符で空白を含む値を書けます", () => {
+		expect(parseSearchQuery('[status:"in progress"]')).toEqual({
+			...term("[status:in progress]", true),
+			property: { key: "status", value: "in progress" },
+		});
+	});
+
+	it("入力の途中の閉じていない括弧と空の値も条件として読みます", () => {
+		expect(parseSearchQuery("[status:do")).toMatchObject({
+			property: { key: "status", value: "do" },
+		});
+		expect(parseSearchQuery("[status:]")).toMatchObject({ property: { key: "status" } });
+	});
+
+	it("引用された括弧、キーのない括弧、単語の途中の括弧は文字どおりの項にします", () => {
+		expect(parseSearchQuery('"[a:b]"')).toEqual(term("[a:b]", true));
+		expect(parseSearchQuery("[:b]")).toEqual(term("[:b]"));
+		expect(parseSearchQuery("[]")).toEqual(term("[]"));
+		expect(parseSearchQuery("a[b]")).toEqual(term("a[b]"));
+	});
+
+	it("グループと否定の中でも使え、順位付けの項からは外します", () => {
+		const query = "plan <[status:done]|[draft]> ![archived]";
+		expect(positiveTermBranches(query)).toEqual([["plan"], ["plan"]]);
+		expect(allQueryTerms(query)).toEqual(["plan"]);
+		expect(positiveQueryTerms("[status:done]")).toEqual([]);
+	});
+});
+
+describe("除外されていないプロパティの条件", () => {
+	it("否定の外にあるプロパティの条件だけを返します", () => {
+		expect(
+			positivePropertyTerms("plan <[status:done]|[draft]> ![archived]").map(
+				({ property }) => property,
+			),
+		).toEqual([{ key: "status", value: "done" }, { key: "draft" }]);
+		expect(positivePropertyTerms("plan")).toEqual([]);
 	});
 });

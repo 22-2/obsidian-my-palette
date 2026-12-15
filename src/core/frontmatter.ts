@@ -47,6 +47,27 @@ export function normalizeFrontmatterPrior(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/** プロパティの値1つを、検索できる文字列にする。入れ子のオブジェクトは検索の対象にしない。 */
+function propertyValueTexts(value: unknown): string[] {
+	if (Array.isArray(value)) return value.flatMap(propertyValueTexts);
+	if (typeof value === "string") return value.trim() ? [value] : [];
+	if (typeof value === "number" || typeof value === "boolean") return [String(value)];
+	return [];
+}
+
+/**
+ * `[key]` と `[key:value]` の検索のために、フロントマターを「キー → 値の文字列」にする。
+ * 値が空のキーも残す。`status:` と書いただけのノートも、キーを持つノートとして見つけられるように。
+ */
+export function normalizeFrontmatterProperties(
+	frontmatter: Readonly<Record<string, unknown>> | null | undefined,
+): Record<string, string[]> {
+	if (!frontmatter) return {};
+	return Object.fromEntries(
+		Object.entries(frontmatter).map(([key, value]) => [key, propertyValueTexts(value)]),
+	);
+}
+
 /**
  * ノートの別名。`aliases: a` のように文字列1つでも、リストでも書ける。
  * 空の別名は検索の対象にしない。

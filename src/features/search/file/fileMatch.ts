@@ -2,10 +2,11 @@ import type { TFile } from "obsidian";
 import fuzzysort from "fuzzysort";
 import { matchingTags } from "src/features/search/file/fileTags";
 import { matchPreparer } from "src/core/kana";
-import { positiveQueryTerms } from "src/core/searchQuery";
+import { positivePropertyTerms, positiveQueryTerms } from "src/core/searchQuery";
 import {
 	fuzzyMatchCoverage,
 	hasContiguousQueryMatch,
+	matchedProperty,
 	type FuzzyQueryFieldMatch,
 } from "src/core/fuzzyQuery";
 
@@ -41,11 +42,15 @@ export interface FileMatch<T extends SortableFileEntry> extends FileMatchSignals
 	matchedTags?: string[];
 	/** クエリに一致したキーワード。一致したタグと並べて表示する。 */
 	matchedKeywords?: string[];
+	/** プロパティの条件に一致したプロパティ。`key: value` の形。 */
+	matchedProperties?: string[];
 }
 
 export interface FileSearchEntry extends SortableFileEntry {
 	file?: TFile;
 	keywords: string[];
+	/** `[key]` と `[key:value]` の検索に使う、フロントマターのキーと値の文字列。 */
+	properties: Readonly<Record<string, readonly string[]>>;
 	tags: string[];
 	extension: string;
 	text: string;
@@ -57,6 +62,23 @@ export interface FileMatchOptions {
 	usesMatchCoverage: boolean;
 	/** 検索と同じく、ひらがなとカタカナを同じ文字として数える。 */
 	foldKana?: boolean;
+}
+
+/**
+ * 結果の行に出すため、クエリのプロパティの条件に一致したプロパティを `key: value` の形で返す。
+ * OR の別の枝の条件でも、このノートで一致したものは出す。一致の根拠を示すのが目的のため。
+ */
+export function matchingProperties(
+	entry: Pick<FileSearchEntry, "properties">,
+	query: string,
+	options: { foldKana?: boolean } = {},
+): string[] {
+	const lines = positivePropertyTerms(query).flatMap((term) => {
+		const match = matchedProperty(term, entry.properties, options);
+		if (!match) return [];
+		return [match.values.length ? `${match.key}: ${match.values.join(", ")}` : match.key];
+	});
+	return [...new Set(lines)];
 }
 
 // 候補の生成とシグナルの取り出しは、この記述子を共有する。項目を足したり並べ替えたりしても、
@@ -171,5 +193,6 @@ export function createFileMatch(
 		contiguousMatch,
 		matchedTags,
 		matchedKeywords,
+		matchedProperties: matchingProperties(obj, query, options),
 	};
 }

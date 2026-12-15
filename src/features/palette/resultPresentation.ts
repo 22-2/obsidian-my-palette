@@ -23,17 +23,24 @@ const MAX_VISIBLE_MATCHED_METADATA = 3;
 export function matchedMetadataPresentation(
 	tags: readonly string[],
 	keywords: readonly string[] = [],
+	properties: readonly string[] = [],
 ): Pick<SelectionItem, "tags" | "tagsTitle"> {
-	const metadata = [...tags, ...keywords];
+	// プロパティの条件は利用者が明示した絞り込みなので、その根拠を先頭に出す。
+	const metadata = [...properties, ...tags, ...keywords];
 	if (metadata.length === 0) return {};
 	const visible = metadata.slice(0, MAX_VISIBLE_MATCHED_METADATA);
 	if (metadata.length > MAX_VISIBLE_MATCHED_METADATA)
 		visible.push(`+${metadata.length - MAX_VISIBLE_MATCHED_METADATA}`);
 	const title =
-		keywords.length > 0
+		keywords.length > 0 || properties.length > 0
 			? [
+					properties.length > 0
+						? t("palette.matched.properties", { properties: properties.join("\n") })
+						: "",
 					tags.length > 0 ? t("palette.matched.tags", { tags: tags.join(" ") }) : "",
-					t("palette.matched.keywords", { keywords: keywords.join(", ") }),
+					keywords.length > 0
+						? t("palette.matched.keywords", { keywords: keywords.join(", ") })
+						: "",
 				]
 					.filter(Boolean)
 					.join("\n")
@@ -115,7 +122,11 @@ export function toPaletteSelectionItem(
 	const usesPath = result.mode === "file" || result.mode === "everything";
 	const matchedMetadata =
 		result.mode === "file"
-			? matchedMetadataPresentation(result.matchedTags ?? [], result.matchedKeywords ?? [])
+			? matchedMetadataPresentation(
+					result.matchedTags ?? [],
+					result.matchedKeywords ?? [],
+					result.matchedProperties ?? [],
+				)
 			: {};
 	return {
 		label: result.primary,

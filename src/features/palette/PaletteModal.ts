@@ -239,6 +239,10 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		};
 	}
 
+	protected override pairsBrackets(): boolean {
+		return this.session.current.mode === "file";
+	}
+
 	protected override onSelectionModalClose(): void {
 		this.contentPreview.dispose();
 		this.plugin.paletteOpener.releaseModal(this);
@@ -529,8 +533,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		}
 		await executePaletteResult(this.plugin, result, action, {
 			closeWhenDone: closePalette,
-			searchQuery:
-				this.session.current.mode === "everything" ? this.session.current.query : undefined,
+			search: { mode: this.session.current.mode, query: this.session.current.query },
 			active: true,
 			autoFocus: closePalette,
 			close: () => this.close(),

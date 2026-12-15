@@ -360,6 +360,7 @@ export class PaletteView extends ItemView {
 			selectionMode: "extended",
 			placeholder: palettePlaceholder(state.fixedMode ?? "file"),
 			onInput: (input) => this.updateInput(input),
+			pairsBrackets: () => this.session?.current.mode === "file",
 			onResultFocus: () => {
 				// モードに入るのはナビゲーションであり、そこへ入るために打ったエイリアスは検索ではない。
 				const mode = this.panel?.getSelectedItem()?.mode;
@@ -826,10 +827,7 @@ export class PaletteView extends ItemView {
 		const targetLeaf = targetOverride ?? this.leafTracker.resolveTargetLeaf();
 		const execution: PaletteResultExecutionOptions = {
 			closeWhenDone: false,
-			searchQuery:
-				result.mode === "everything" && this.session.current.mode === "everything"
-					? this.session.current.query
-					: undefined,
+			search: { mode: this.session.current.mode, query: this.session.current.query },
 			targetLeaf,
 			reuseExternalMarkdownLeaf,
 			// ノートを開くのはナビゲーションなので、開き終えた後にこのパレットの入力へ戻るのではなく、

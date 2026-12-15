@@ -91,6 +91,27 @@ describe("ファイルプロバイダーのボールトイベント処理", () =
 		provider.dispose();
 	});
 
+	it("`[key:value]` でプロパティを絞り込み、空のクエリの並びでも使えます", async () => {
+		frontmatter = { status: "done" };
+		const provider = createProvider();
+		const request = { mode: "file" as const };
+		expect(await provider.search({ ...request, query: "[status:done]" })).toMatchObject([
+			{ vaultPath: "untitled.md", matchedProperties: ["status: done"] },
+		]);
+		expect(await provider.search({ ...request, query: "untitled [status]" })).toMatchObject([
+			{ matchedProperties: ["status: done"] },
+		]);
+		expect(await provider.search({ ...request, query: "untitled" })).toMatchObject([
+			{ matchedProperties: undefined },
+		]);
+		expect(await provider.search({ ...request, query: "[status:wip]" })).toHaveLength(0);
+		frontmatter = { status: "wip" };
+		metadataHandlers.get("changed")?.(files[0] as never);
+		expect(await provider.search({ ...request, query: "[status:wip]" })).toHaveLength(1);
+		expect(await provider.search({ ...request, query: "![status]" })).toHaveLength(0);
+		provider.dispose();
+	});
+
 	it("除外のみを含むクエリの空のクエリ順序に残っているものをリストします。", async () => {
 		files = [tfile("notes/alpha.md", 1), tfile("archive/beta.md", 3), tfile("gamma.md", 2)];
 		const provider = createProvider();

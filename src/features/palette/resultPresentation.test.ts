@@ -21,6 +21,15 @@ describe("一致したメタデータのプレゼンテーション", () => {
 		expect(matchedMetadataPresentation([])).toEqual({});
 	});
 
+	it("一致したプロパティを先頭のチップに出し、ツールチップに1行ずつ並べます", () => {
+		expect(
+			matchedMetadataPresentation(["#project"], [], ["status: done", "due: 2026-12-31"]),
+		).toEqual({
+			tags: ["status: done", "due: 2026-12-31", "#project"],
+			tagsTitle: "プロパティ:\nstatus: done\ndue: 2026-12-31\nタグ: #project",
+		});
+	});
+
 	it("ハッシュを追加せずに、ファイル名の下にあるキーワードのみのヒットを表示します", () => {
 		const item = toPaletteSelectionItem(
 			{} as App,

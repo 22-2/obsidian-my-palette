@@ -83,6 +83,8 @@ export interface FileResult extends BaseResult {
 	matchedTags?: string[];
 	/** 現在のクエリに一致したキーワード。空のクエリとタグだけのクエリでは省略する。 */
 	matchedKeywords?: string[];
+	/** プロパティの条件 `[key:value]` に一致したプロパティ。`key: value` の形。 */
+	matchedProperties?: string[];
 	/** 検索のスナップショットには、Obsidian の TFile を持たない除外ファイルも含む。 */
 	mtime?: number;
 	prior?: number;
