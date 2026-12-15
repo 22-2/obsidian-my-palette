@@ -239,6 +239,10 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		};
 	}
 
+	protected override pairsBrackets(): boolean {
+		return this.session.current.mode === "file";
+	}
+
 	protected override onSelectionModalClose(): void {
 		this.contentPreview.dispose();
 		this.plugin.paletteOpener.releaseModal(this);

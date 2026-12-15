@@ -360,6 +360,7 @@ export class PaletteView extends ItemView {
 			selectionMode: "extended",
 			placeholder: palettePlaceholder(state.fixedMode ?? "file"),
 			onInput: (input) => this.updateInput(input),
+			pairsBrackets: () => this.session?.current.mode === "file",
 			onResultFocus: () => {
 				// モードに入るのはナビゲーションであり、そこへ入るために打ったエイリアスは検索ではない。
 				const mode = this.panel?.getSelectedItem()?.mode;

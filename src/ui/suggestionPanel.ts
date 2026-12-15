@@ -1,4 +1,5 @@
 import { Component, setIcon, setTooltip } from "obsidian";
+import { handleBracketPairing } from "src/ui/bracketPairing";
 import { ExtendedSelection } from "src/ui/extendedSelection";
 import { InteractionModes } from "src/ui/interactionModes";
 import { SuggestionPreview } from "src/ui/suggestionPreview";
@@ -33,6 +34,8 @@ export interface SuggestionPanelProps<T> {
 	 */
 	interactionModes?: boolean;
 	onInput: (input: string) => void;
+	/** 真のあいだ、入力欄で角括弧を対にする。プロパティの条件を書けるノートの検索だけが使う。 */
+	pairsBrackets?: () => boolean;
 	renderSuggestion: (item: T, el: HTMLElement, query: string) => void;
 	onChoose: (item: T, event: MouseEvent | KeyboardEvent) => void | Promise<void>;
 	/** ナビゲーションの項目は、拡張選択の一覧の中でも1回のクリックで有効になる。 */
@@ -225,6 +228,9 @@ export class SuggestionPanel<T> extends Component {
 			modes.set("input");
 			this.registerDomEvent(this.inputEl, "mousedown", () => modes.set("input"));
 		}
+		this.registerDomEvent(this.inputEl, "beforeinput", (event) => {
+			if (this.props.pairsBrackets?.()) handleBracketPairing(event, this.inputEl);
+		});
 		this.registerDomEvent(this.inputEl, "input", () => {
 			this.listFocused = false;
 			this.props.onInput(this.inputEl.value);
