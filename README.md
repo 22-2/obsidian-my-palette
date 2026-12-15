@@ -287,7 +287,7 @@ Table palette では次の操作ができます。
 | `Match coverage`                        | ファイル名・パス・alias・タグ・keywords で一致した文字数が多い（最良の OR 枝） |
 | `Folder path match`                     | ファイル名を除いたフォルダーパスの fuzzy score が高い                          |
 | `Lower prior folders`                   | 設定したフォルダー配下を後ろへ送る（下記）                                     |
-| `Activity`                              | 最近開いた順。差がつかなければ永続的な利用履歴のスコアが高い                   |
+| `Activity`                              | 最近開いた順と、時間とともに減衰するパレットの利用履歴を組み合わせる           |
 | `Last modified`                         | 更新日時が新しい                                                               |
 | `Aliases count`                         | alias の数が多い                                                               |
 | `Alphabetical` / `Alphabetical reverse` | ファイル名、次にパスの昇順 / 降順                                              |

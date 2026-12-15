@@ -8,14 +8,15 @@ const DATABASE_VERSION = 1;
 const MAX_TRACKED_FILES = 5_000;
 const MAX_USAGE_COUNT = 1_000;
 
-/** 半減期を2週間にすると、古い一時的な利用が恒久的な順位にならない。 */
-export const FILE_USAGE_RECENCY_HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1_000;
+/** 古い一時的な利用が恒久的な順位にならないようにする。 */
+export const FILE_USAGE_RECENCY_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1_000;
 /** 利用の回数は役に立つが、1つの習慣的なノートが支配しないよう、頭打ちにする必要がある。 */
 export const FILE_USAGE_MAX_FREQUENCY = 20;
 
 export interface FileUsageRecord {
 	count: number;
 	lastUsedAt: number;
+	score?: number;
 }
 
 export interface FileUsageScoreSource {
@@ -54,12 +55,16 @@ function toRecord(value: unknown): FileUsageRecord | undefined {
 	return {
 		count: Math.min(MAX_USAGE_COUNT, Math.max(1, Math.floor(source.count))),
 		lastUsedAt,
+		score:
+			typeof source.score === "number" && Number.isFinite(source.score)
+				? Math.max(0, Math.min(FILE_USAGE_MAX_FREQUENCY, source.score))
+				: 1,
 	};
 }
 
 /**
- * 保存された利用の記録を、並べ替えのための上限付きの得点に変換する。新しさの減衰と、対数の回数の上限が、
- * 履歴を小さな手がかりに保つ。設定された一致とメタデータの優先度が同点になったときにだけ効く。
+ * 最後に更新した利用スコアを現在時刻まで減衰させる。
+ * 旧形式には利用時刻ごとの履歴がないため、最後の利用１回分として扱う。
  */
 export function calculateFileUsageScore(record: FileUsageRecord, now: number): number {
 	const normalized = toRecord(record);
@@ -67,10 +72,7 @@ export function calculateFileUsageScore(record: FileUsageRecord, now: number): n
 	if (!normalized || timestamp === undefined) return 0;
 	const age = Math.max(0, timestamp - normalized.lastUsedAt);
 	const recency = 0.5 ** (age / FILE_USAGE_RECENCY_HALF_LIFE_MS);
-	const frequency =
-		Math.log1p(Math.min(normalized.count, FILE_USAGE_MAX_FREQUENCY)) /
-		Math.log1p(FILE_USAGE_MAX_FREQUENCY);
-	return recency * (0.5 + frequency * 0.5);
+	return (normalized.score ?? 1) * recency;
 }
 
 /**
@@ -110,9 +112,16 @@ export class FileUsageHistory implements FileUsageScoreSource {
 		if (this.disposed || !path) return;
 		const timestamp = finiteTimestamp(now) ?? Date.now();
 		const previous = this.current.get(path);
+		const lastUsedAt = Math.max(previous?.lastUsedAt ?? 0, timestamp);
+		const elapsed = previous ? Math.max(0, timestamp - previous.lastUsedAt) : Infinity;
 		this.current.set(path, {
 			count: Math.min(MAX_USAGE_COUNT, (previous?.count ?? 0) + 1),
-			lastUsedAt: Math.max(previous?.lastUsedAt ?? 0, timestamp),
+			lastUsedAt,
+			score: Math.min(
+				FILE_USAGE_MAX_FREQUENCY,
+				(previous ? calculateFileUsageScore(previous, lastUsedAt) : 0) +
+					Math.min(1, elapsed / (60 * 60 * 1000)),
+			),
 		});
 		const removedPaths = this.prune();
 		// 素早いパレットの操作が、別々の readwrite トランザクションで競合し、最新の回数が消えてしまわないように、

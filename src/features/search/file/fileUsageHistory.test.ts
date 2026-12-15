@@ -28,17 +28,21 @@ describe("ファイル使用履歴のスコアリング", () => {
 		const now = 1_000_000;
 		const once = calculateFileUsageScore({ count: 1, lastUsedAt: now }, now);
 		const often = calculateFileUsageScore(
-			{ count: FILE_USAGE_MAX_FREQUENCY, lastUsedAt: now },
+			{ count: FILE_USAGE_MAX_FREQUENCY, score: FILE_USAGE_MAX_FREQUENCY, lastUsedAt: now },
 			now,
 		);
 		const beyondCap = calculateFileUsageScore(
-			{ count: FILE_USAGE_MAX_FREQUENCY * 10, lastUsedAt: now },
+			{
+				count: FILE_USAGE_MAX_FREQUENCY * 10,
+				score: FILE_USAGE_MAX_FREQUENCY * 10,
+				lastUsedAt: now,
+			},
 			now,
 		);
 
 		expect(often).toBeGreaterThan(once);
 		expect(beyondCap).toBe(often);
-		expect(often).toBeLessThanOrEqual(1);
+		expect(often).toBeLessThanOrEqual(FILE_USAGE_MAX_FREQUENCY);
 	});
 
 	it("今後のタイムスタンプをクランプし、無効なレコードを拒否します", () => {
@@ -52,6 +56,21 @@ describe("ファイル使用履歴のスコアリング", () => {
 		).toBe(calculateFileUsageScore({ count: 1, lastUsedAt: now }, now));
 		expect(calculateFileUsageScore({ count: 0, lastUsedAt: now }, now)).toBe(0);
 		expect(calculateFileUsageScore({ count: 1, lastUsedAt: Number.NaN }, now)).toBe(0);
+	});
+
+	it("最近繰り返し使った履歴は、古い累計回数より強くなります", async () => {
+		vi.spyOn(logger, "error").mockImplementation(() => undefined);
+		const app = { vault: { adapter: {}, getName: () => "test-vault" } } as unknown as App;
+		const history = new FileUsageHistory(app);
+		const day = 24 * 60 * 60 * 1000;
+		for (let i = 0; i < 5; i++) history.record("habit.md", day * (20 + i));
+		history.record("old.md", day);
+		history.record("old.md", day * 24);
+		history.record("habit.md", day * 24);
+		expect(history.getScores(day * 24).get("habit.md")).toBeGreaterThan(
+			history.getScores(day * 24).get("old.md") ?? 0,
+		);
+		await history.dispose();
 	});
 
 	it("IndexedDB が使用できない場合でもメモリ内の信号を維持します", async () => {

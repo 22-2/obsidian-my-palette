@@ -175,7 +175,7 @@ Vault 内の `TFile` を対象とする。フォルダー自体は結果に含�
 
 #### 空入力
 
-Obsidian が保持する「最近開いたファイル」を検索候補へ渡し、`Activity` が有効な場合は最近開いた順を優先する。永続化したパレットの利用履歴は、最近開いた状態が同じ候補のタイブレークとして使う。存在しなくなったファイルは除外する。
+Obsidian が保持する「最近開いたファイル」を検索候補へ渡し、`Activity` が有効な場合は最近開いた順とパレットの利用履歴を組み合わせる。存在しなくなったファイルは除外する。
 
 #### 入力あり
 
@@ -187,7 +187,7 @@ Obsidian が保持する「最近開いたファイル」を検索候補へ渡�
   `sortPriorities.input`（入力時）を上から適用する。
 - `@prior:asc` / `@prior:desc` は frontmatter の数値 `prior` を比較し、未設定値は最後に置く。
 - `Filename prefix match` / `Filename fuzzy match` はファイル名、`Alias prefix match` / `Alias fuzzy match` は frontmatter の aliases、`Folder path match` はファイル名を除いた Vault 内の相対フォルダーパスを対象に比較する。
-- `Activity` は最近開いたファイルの順序を先に比較し、同じ状態の候補では IndexedDB に保存した利用回数と最終利用時刻から計算したスコアを比較する。
+- `Activity` は最近開いた順位のボーナスと、IndexedDB に保存した時間減衰する利用スコアを組み合わせる。古い利用履歴は最終利用時に１回使ったものとして引き継ぐ。
 - `#tag` で始まる検索はタグだけを対象とし、通常の検索語もタグに fuzzy match する。
 - `Tag match` は検索に一致したタグ数を降順で比較する。
 - `Match coverage` は、ファイル名・パス・個々の alias・個々の tag で一致した検索語の文字数を合計して降順で比較する。重複する値は1回だけ数え、OR 条件では合計が最大のブランチだけを使う。

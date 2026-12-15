@@ -96,34 +96,13 @@ function compareOptionalPrior(
 	return compareNumber(priorA, priorB, order);
 }
 
-function compareRecent(
-	a: SortableFileEntry,
-	b: SortableFileEntry,
-	recent: ReadonlyMap<string, number>,
-): number {
-	const indexA = recent.get(a.path);
-	const indexB = recent.get(b.path);
-	// Infinity - Infinity は NaN になり、Array#sort の結果が実行環境によって変わってしまう。
-	// そのため、履歴がないものを明示的に比較し、比較関数が常に数を返すようにする。
-	if (indexA === undefined && indexB === undefined) return 0;
-	if (indexA === undefined) return 1;
-	if (indexB === undefined) return -1;
-	return indexA - indexB;
-}
-
-function compareUsage(
-	a: SortableFileEntry,
-	b: SortableFileEntry,
-	usageScores: ReadonlyMap<string, number>,
-): number {
-	// 利用は、任意で上限のある手がかり。記録のないものは、ユーザーがこの優先度を明示的に選んだときだけ、
-	// 記録のあるノートの後ろに残る。
-	return compareOptionalScore(usageScores.get(a.path), usageScores.get(b.path));
-}
-
 function compareActivity(a: SortableFileEntry, b: SortableFileEntry, context: SortContext): number {
-	// 既存の短期的な順序を先に保ち、両方の候補が同じ最近開いた状態のときだけ、永続的な集計を使う。
-	return compareRecent(a, b, context.recent) || compareUsage(a, b, context.usageScores);
+	const activity = (entry: SortableFileEntry): number => {
+		const index = context.recent.get(entry.path);
+		const recentBonus = index === undefined ? 0 : 0.5 / (1 + index);
+		return Math.log1p(context.usageScores.get(entry.path) ?? 0) + recentBonus;
+	};
+	return compareNumber(activity(a), activity(b), "desc");
 }
 
 function compareFallback(a: SortableFileEntry, b: SortableFileEntry): number {

@@ -162,7 +162,7 @@ describe("ファイルの並べ替え", () => {
 		expect(sorted.map(({ path }) => path)).toEqual(["often.md", "rare.md"]);
 	});
 
-	it("アクティビティ内で永続的に使用する前に、最近開いたものを優先します", () => {
+	it("最近開いたノートと継続的に使用するノートを一緒に評価します", () => {
 		const matches = [
 			{ obj: file("old.md", 1), score: 0 },
 			{ obj: file("recent.md", 1), score: 0 },
@@ -175,7 +175,7 @@ describe("ファイルの並べ替え", () => {
 
 		const sorted = sortFileMatches(matches, "query", recent, ["Activity"], usageScores);
 
-		expect(sorted.map(({ path }) => path)).toEqual(["recent.md", "old.md"]);
+		expect(sorted.map(({ path }) => path)).toEqual(["old.md", "recent.md"]);
 	});
 
 	it("以前に設定された一致優先順位をアクティビティよりも前に保持します", () => {
