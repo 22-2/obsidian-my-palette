@@ -162,7 +162,7 @@ describe("メモの開始フォーカス", () => {
 		Object.assign(f.leaf, { view });
 		await executePaletteResult(f.plugin, result("everything", f.file), "primary", {
 			...f.options,
-			searchQuery: "content:約束",
+			search: { mode: "everything", query: "content:約束" },
 		});
 		const ranges = [
 			{ from: { line: 0, ch: 4 }, to: { line: 0, ch: 6 } },

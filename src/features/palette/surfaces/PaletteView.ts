@@ -827,10 +827,7 @@ export class PaletteView extends ItemView {
 		const targetLeaf = targetOverride ?? this.leafTracker.resolveTargetLeaf();
 		const execution: PaletteResultExecutionOptions = {
 			closeWhenDone: false,
-			searchQuery:
-				result.mode === "everything" && this.session.current.mode === "everything"
-					? this.session.current.query
-					: undefined,
+			search: { mode: this.session.current.mode, query: this.session.current.query },
 			targetLeaf,
 			reuseExternalMarkdownLeaf,
 			// ノートを開くのはナビゲーションなので、開き終えた後にこのパレットの入力へ戻るのではなく、

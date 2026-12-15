@@ -533,8 +533,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		}
 		await executePaletteResult(this.plugin, result, action, {
 			closeWhenDone: closePalette,
-			searchQuery:
-				this.session.current.mode === "everything" ? this.session.current.query : undefined,
+			search: { mode: this.session.current.mode, query: this.session.current.query },
 			active: true,
 			autoFocus: closePalette,
 			close: () => this.close(),

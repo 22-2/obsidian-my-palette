@@ -1,5 +1,5 @@
-import { MarkdownView, type EditorRange, type TFile, type WorkspaceLeaf } from "obsidian";
-import { highlightEditorRanges, revealInFileExplorer } from "src/platform/obsidianInternals";
+import type { TFile, WorkspaceLeaf } from "obsidian";
+import { revealInFileExplorer } from "src/platform/obsidianInternals";
 import { openFileInLeaf } from "src/platform/openLeaf";
 import type MyPalettePlugin from "src/main";
 import type { AuditResult, PaletteResult } from "src/core/results";
@@ -8,7 +8,7 @@ import { openInExternalEditor } from "src/platform/externalOpen";
 import { editPropertyResult } from "src/features/properties/propertyActions";
 import { executeCommandById } from "src/platform/obsidianInternals";
 import { t } from "src/i18n";
-import { contentPreviewTerm } from "src/features/palette/contentPreview";
+import { resultReveal, revealInLeaf, type ResultSearch } from "src/features/palette/resultReveal";
 import { openTagSearch } from "src/features/tags/tagSearch";
 import { openGitFile } from "src/features/git/gitUi";
 
@@ -23,8 +23,8 @@ export interface PaletteResultExecutionOptions {
 	active: boolean;
 	/** モーダルの右矢印によるプレビューは、対象を有効にしつつエディターにフォーカスしない。 */
 	autoFocus?: boolean;
-	/** Everything の本文検索語。対応する単独の content: 構文だけを強調する。 */
-	searchQuery?: string;
+	/** 結果を出した検索。開いたノートの中で一致を見せるために使う。 */
+	search?: ResultSearch;
 	close: () => void;
 	showError: (message: string) => void;
 }
@@ -110,15 +110,14 @@ export async function executePaletteResult(
 		plugin.recordResultUsage(result);
 		// 固定された対象は、予備のリーフに解決されることがある。分割する操作も含め、
 		// 関連するノートを実際に受け取ったリーフにカーソルを置く。
-		const editor = editorOf(openedLeaf);
-		if (editor) editor.setCursor({ line: result.line, ch: 0 });
+		reveal(openedLeaf, result, options);
 		finish(options);
 		return;
 	}
 	if (result.mode === "heading") {
 		const openedLeaf = await openFileResult(plugin, result.file, action, options);
 		plugin.recordResultUsage(result);
-		revealHeading(openedLeaf, result.line);
+		reveal(openedLeaf, result, options);
 		finish(options);
 		return;
 	}
@@ -171,8 +170,7 @@ export async function executePaletteResult(
 		},
 	);
 	if (outcome.close) {
-		if (result.mode === "everything" && outcome.openedLeaf && options.searchQuery)
-			highlightContentMatches(outcome.openedLeaf, options.searchQuery);
+		reveal(outcome.openedLeaf, result, options);
 		plugin.recordResultUsage(result);
 		finish(options);
 	} else options.showError(outcome.message ?? t("palette.error.actionFailed"));
@@ -255,40 +253,14 @@ function editorOf(
 		: undefined;
 }
 
-/** 見出しの行へカーソルを移して中央に寄せ、その行を検索の一致と同じように強調する。 */
-function revealHeading(leaf: WorkspaceLeaf, line: number): void {
-	const view = leaf.view;
-	if (!(view instanceof MarkdownView)) return;
-	const { editor } = view;
-	const from = { line, ch: 0 };
-	const to = { line, ch: editor.getLine(line).length };
-	editor.setCursor(from);
-	editor.scrollIntoView({ from, to }, true);
-	// 移動の処理が終わってから強調を付ける。
-	queueMicrotask(() => highlightEditorRanges(view, [{ from, to }]));
-}
-
-/** 開いたエディターの現在の内容から位置を求める。プレビュー時点から編集されていてもずれない。 */
-function highlightContentMatches(leaf: WorkspaceLeaf, query: string): void {
-	const term = contentPreviewTerm(query);
-	const view = leaf.view;
-	if (!term || !(view instanceof MarkdownView) || view.getMode() !== "source") return;
-	const editor = view.editor;
-	const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const matches = editor.getValue().matchAll(new RegExp(escaped, "giu"));
-	const ranges: EditorRange[] = [];
-	for (const match of matches) {
-		const from = editor.offsetToPos(match.index);
-		const to = editor.offsetToPos(match.index + match[0].length);
-		ranges.push({ from, to });
-		if (ranges.length >= 500) break;
-	}
-	if (!ranges.length) return;
-	const first = ranges[0];
-	editor.scrollIntoView(first, true);
-	queueMicrotask(() => {
-		if (leaf.view === view) highlightEditorRanges(view, ranges);
-	});
+/** 開いたノートの中で、結果の一致を見せる。何を見せるかは resultReveal が決める。 */
+function reveal(
+	leaf: WorkspaceLeaf | undefined,
+	result: PaletteResult,
+	options: PaletteResultExecutionOptions,
+): void {
+	const target = resultReveal(result, options.search);
+	if (target) revealInLeaf(leaf, target);
 }
 
 function finish(options: PaletteResultExecutionOptions): void {
