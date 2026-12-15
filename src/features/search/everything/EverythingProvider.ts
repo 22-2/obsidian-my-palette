@@ -29,6 +29,7 @@ export class EverythingProvider implements PaletteProvider<EverythingResult> {
 		query,
 		signal,
 		everythingScope: scope = "vault",
+		sorting,
 	}: PaletteSearchRequest): Promise<EverythingResult[]> {
 		const vaultRoot = getVaultRootPath(this.app);
 		if (!vaultRoot) throw new Error(t("everything.noVaultFolder"));
@@ -40,7 +41,7 @@ export class EverythingProvider implements PaletteProvider<EverythingResult> {
 		// Vault 専用の拡張子の設定が、役立つ Markdown 以外のファイルを隠してはいけない。
 		const extensions = scope === "directory" ? [] : settings.vaultExtensions;
 		const scopedQuery = buildEverythingQuery(vaultRoot, scope, extensions, query);
-		const results = await this.client.search(scopedQuery, settings, signal, 500);
+		const results = await this.client.search(scopedQuery, settings, signal, 500, sorting);
 		return results
 			.flatMap((result): EverythingResult[] => {
 				if (result.kind !== "file") return [];

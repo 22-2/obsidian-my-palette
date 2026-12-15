@@ -1,5 +1,7 @@
 import type { MyPaletteSettings } from "src/core/settingsModel";
 import type { EverythingResult } from "src/core/results";
+import type { PaletteSort } from "src/core/paletteSorting";
+import { everythingHttpSortParams } from "src/features/search/everything/everythingSort";
 import { logger } from "src/core/logger";
 import { t } from "src/i18n";
 
@@ -38,8 +40,9 @@ export class EverythingHttpClient {
 		settings: MyPaletteSettings["everything"],
 		signal?: AbortSignal,
 		limit = settings.maxResults,
+		sort?: PaletteSort,
 	): Promise<EverythingResult[]> {
-		const endpoint = this.buildUrl(query, settings, limit);
+		const endpoint = this.buildUrl(query, settings, limit, sort);
 		if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 		logger.debug("Requesting Everything HTTP Server", endpoint.toString());
 
@@ -85,7 +88,12 @@ export class EverythingHttpClient {
 		}
 	}
 
-	private buildUrl(query: string, settings: MyPaletteSettings["everything"], limit: number): URL {
+	private buildUrl(
+		query: string,
+		settings: MyPaletteSettings["everything"],
+		limit: number,
+		sort?: PaletteSort,
+	): URL {
 		let endpoint: URL;
 		try {
 			endpoint = new URL(settings.httpUrl);
@@ -100,6 +108,8 @@ export class EverythingHttpClient {
 		endpoint.searchParams.set("count", String(Math.min(500, Math.max(1, limit))));
 		endpoint.searchParams.set("path_column", "1");
 		endpoint.searchParams.set("attributes_column", "1");
+		for (const [name, value] of everythingHttpSortParams(sort))
+			endpoint.searchParams.set(name, value);
 		return endpoint;
 	}
 

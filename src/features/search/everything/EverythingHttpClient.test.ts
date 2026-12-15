@@ -20,6 +20,21 @@ afterEach(() => {
 });
 
 describe("すべてHTTPクライアント", () => {
+	it("選んだ並べ替えを Everything 本体に渡します", async () => {
+		const requestUrl = vi.fn().mockResolvedValue({
+			status: 200,
+			arrayBuffer: new ArrayBuffer(2),
+			text: JSON.stringify({ results: [] }),
+		});
+		vi.stubGlobal("window", { requestUrl, setTimeout, clearTimeout });
+		await new EverythingHttpClient().search("a", settings, undefined, 100, {
+			key: "modified",
+			desc: true,
+		});
+		const params = new URL(requestUrl.mock.calls[0]?.[0].url).searchParams;
+		expect([params.get("sort"), params.get("ascending")]).toEqual(["date_modified", "0"]);
+	});
+
 	it("制限された JSON リクエストを構築し、ファイルとフォルダーを解析します", async () => {
 		const requestUrl = vi.fn().mockResolvedValue({
 			status: 200,
@@ -43,6 +58,7 @@ describe("すべてHTTPクライアント", () => {
 		);
 		const request = requestUrl.mock.calls[0]?.[0];
 		expect(new URL(request.url).searchParams.get("count")).toBe("500");
+		expect(new URL(request.url).searchParams.has("sort")).toBe(false);
 		expect(request.headers.Authorization).toBe(`Basic ${btoa("u:p")}`);
 		expect(results.map(({ absolutePath, kind }) => [absolutePath, kind])).toEqual([
 			["C:\\Vault\\note.md", "file"],

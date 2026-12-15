@@ -1,6 +1,8 @@
 import { execFile, type ChildProcess } from "child_process";
 import type { MyPaletteSettings } from "src/core/settingsModel";
 import type { EverythingResult } from "src/core/results";
+import type { PaletteSort } from "src/core/paletteSorting";
+import { everythingEsSortArgs } from "src/features/search/everything/everythingSort";
 import { logger } from "src/core/logger";
 import { t } from "src/i18n";
 
@@ -33,11 +35,13 @@ export class EverythingEsClient {
 		settings: MyPaletteSettings["everything"],
 		signal?: AbortSignal,
 		limit = settings.maxResults,
+		sort?: PaletteSort,
 	): Promise<EverythingResult[]> {
 		if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 		const count = String(Math.min(500, Math.max(1, limit)));
-		logger.debug("Running es.exe", { esPath: settings.esPath, count, query });
-		return parseEsJson(await this.run(settings, count, query, signal));
+		const sortArgs = everythingEsSortArgs(sort);
+		logger.debug("Running es.exe", { esPath: settings.esPath, count, query, sortArgs });
+		return parseEsJson(await this.run(settings, count, query, signal, sortArgs));
 	}
 
 	/**
@@ -53,10 +57,18 @@ export class EverythingEsClient {
 		count: string,
 		query: string,
 		signal?: AbortSignal,
+		sortArgs: readonly string[] = [],
 	): Promise<string> {
 		return new Promise((resolve, reject) => {
 			let aborted = false;
-			const commandLine = `"chcp 65001 >nul & "!${ES_PATH_ENV}!" -n ${count} -json -full-path-and-name -attributes -- !${ES_QUERY_ENV}!"`;
+			const options = [
+				`-n ${count}`,
+				...sortArgs,
+				"-json",
+				"-full-path-and-name",
+				"-attributes",
+			].join(" ");
+			const commandLine = `"chcp 65001 >nul & "!${ES_PATH_ENV}!" ${options} -- !${ES_QUERY_ENV}!"`;
 			const child = execFile(
 				"cmd.exe",
 				["/d", "/v:on", "/s", "/c", commandLine],

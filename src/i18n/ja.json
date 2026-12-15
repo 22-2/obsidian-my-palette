@@ -478,7 +478,7 @@
 	"hotkey.optionsMenu.name": "オプションのメニューを表示",
 	"hotkey.optionsMenu.description": "どのパレットやセレクターでも、オプションのメニュー(… ボタン)を開きます。スイッチと操作が並びます。",
 	"hotkey.sortMenu.name": "並べ替えメニューを表示",
-	"hotkey.sortMenu.description": "ファイル検索、発リンク、被リンクの結果を並べ替えるメニューを開きます。",
+	"hotkey.sortMenu.description": "ファイル検索、発リンク、被リンク、ブックマーク、Everything の結果を並べ替えるメニューを開きます。",
 	"hotkey.contextMenu.name": "結果の操作を表示",
 	"hotkey.contextMenu.description": "キーボードから、アクティブな結果の右クリックメニューを開きます。",
 	"hotkey.enterMode.name": "モードに入る",

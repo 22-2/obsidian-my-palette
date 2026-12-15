@@ -35,6 +35,7 @@ import { bookmarkGroupPathByTitles } from "src/features/search/bookmark/bookmark
 import { sortHomeItems } from "src/features/palette/homeItems";
 import {
 	isPaletteSortableMode,
+	isSearchSortedMode,
 	pinnedBookmarksFirst,
 	sortPaletteResults,
 	type PaletteSort,
@@ -353,6 +354,11 @@ export class PaletteSearchSession {
 		if (!isPaletteSortableMode(mode)) return;
 		if (sorting) this.sortingByMode.set(mode, sorting);
 		else this.sortingByMode.delete(mode);
+		if (isSearchSortedMode(mode)) {
+			// 検索の側で並べ替えるので、手元の結果は並べ直さずに検索をやり直す。
+			void this.search(this.state.input, { keepResults: true });
+			return;
+		}
 		this.state = {
 			...this.state,
 			results: pinnedBookmarksFirst(
@@ -452,6 +458,10 @@ export class PaletteSearchSession {
 						bookmarkGroup:
 							this.route.kind === "mode" && this.route.page?.kind === "bookmark-group"
 								? this.route.page.path
+								: undefined,
+						sorting:
+							isPaletteSortableMode(parsed.mode) && isSearchSortedMode(parsed.mode)
+								? this.sortingByMode.get(parsed.mode)
 								: undefined,
 					});
 			if (this.disposed || generation !== this.generation) return [];

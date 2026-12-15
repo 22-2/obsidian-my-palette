@@ -698,3 +698,27 @@ describe("ブックマークの開始位置", () => {
 		session.dispose();
 	});
 });
+
+describe("Everything の並べ替え", () => {
+	it("手元で並べ直さず、選んだ並べ替えを付けて検索をやり直す", async () => {
+		const { plugin } = await host();
+		plugin.settings.everything.debounceMs = 0;
+		const search = vi.fn().mockResolvedValue([]);
+		plugin.providers.everything = { search };
+		const session = new PaletteSearchSession(plugin);
+		session.enterMode("everything", "report");
+		await session.search();
+		expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ sorting: undefined }));
+		session.setSorting({ key: "modified", desc: true });
+		await vi.waitFor(() =>
+			expect(search).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					query: "report",
+					sorting: { key: "modified", desc: true },
+				}),
+			),
+		);
+		expect(session.getSorting()).toEqual({ key: "modified", desc: true });
+		session.dispose();
+	});
+});

@@ -44,7 +44,7 @@ import type { PaletteRestoreState } from "src/features/palette/restoreState";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
 import {
 	isPaletteSortableMode,
-	PALETTE_SORT_KEYS,
+	paletteSortKeys,
 	paletteSortPresentation,
 } from "src/core/paletteSorting";
 import { ignoredToggleOptions, syncIgnoredToggle } from "src/features/palette/ignoredToggle";
@@ -177,7 +177,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 				return state.route.kind !== "other" &&
 					!(this.modeEntries && state.route.kind === "home") &&
 					isPaletteSortableMode(state.mode)
-					? PALETTE_SORT_KEYS
+					? paletteSortKeys(state.mode)
 					: [];
 			},
 			getSorting: () => this.session.getSorting(),

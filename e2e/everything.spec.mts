@@ -123,3 +123,18 @@ test("the Obsidian-excluded option changes the single Everything mode's scope", 
 	await expect.poll(() => requests.length).toBeGreaterThan(after);
 	expect(requests.at(-1)!.searchParams.get("search")).toContain("ext:");
 });
+
+test("the shared sort menu asks the Everything server to sort", async ({ obsidian }) => {
+	const page = await openHomeWith(obsidian, "e report");
+	await expect.poll(() => requests.length).toBeGreaterThan(0);
+	expect(requests.at(-1)!.searchParams.has("sort")).toBe(false);
+	await page.locator(".my-palette-status-bar__sort").click();
+	const items = page.locator(".menu .menu-item-title");
+	await expect(items).toHaveText(["標準の順序", /^名前/, /^パス/, /^更新日時/]);
+	const before = requests.length;
+	await items.filter({ hasText: /^更新日時/ }).click();
+	await expect.poll(() => requests.length).toBeGreaterThan(before);
+	const params = requests.at(-1)!.searchParams;
+	expect([params.get("sort"), params.get("ascending")]).toEqual(["date_modified", "0"]);
+	await expect(page.locator(".my-palette-status-bar__sort")).toContainText("更新日時 ↓");
+});

@@ -13,7 +13,17 @@ export const PALETTE_SORT_KEYS = [
 ] as const;
 
 export type PaletteSortKey = (typeof PALETTE_SORT_KEYS)[number];
-export type PaletteSortMode = "file" | "link" | "backlink" | "bookmark";
+
+/**
+ * Everything 本体が並べ替えられるキー。HTTP サーバーと es.exe の両方が受け付けるものに限る。
+ * 作成日時は HTTP サーバーが受け付けず、最近開いた順と prior は Everything が知らない。
+ */
+export const EVERYTHING_SORT_KEYS = [
+	"name",
+	"path",
+	"modified",
+] as const satisfies readonly PaletteSortKey[];
+export type PaletteSortMode = "file" | "link" | "backlink" | "bookmark" | "everything";
 
 export interface PaletteSort {
 	key: PaletteSortKey;
@@ -51,7 +61,26 @@ function isSortableResult(result: PaletteResult): result is SortablePaletteResul
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 export function isPaletteSortableMode(mode: string): mode is PaletteSortMode {
-	return mode === "file" || mode === "link" || mode === "backlink" || mode === "bookmark";
+	return (
+		mode === "file" ||
+		mode === "link" ||
+		mode === "backlink" ||
+		mode === "bookmark" ||
+		mode === "everything"
+	);
+}
+
+/**
+ * 検索の側で並べ替えるモード。結果は検索が返した上位の件数だけなので、手元では並べ直さず、
+ * 並べ替えを変えたら検索をやり直す。
+ */
+export function isSearchSortedMode(mode: PaletteSortMode): boolean {
+	return mode === "everything";
+}
+
+/** モードが選べる並べ替えのキー。並べ替えのメニューは、どのモードでもこの一覧から作る。 */
+export function paletteSortKeys(mode: PaletteSortMode): readonly PaletteSortKey[] {
+	return mode === "everything" ? EVERYTHING_SORT_KEYS : PALETTE_SORT_KEYS;
 }
 
 export function defaultSortDirection(key: PaletteSortKey): boolean {

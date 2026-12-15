@@ -53,7 +53,8 @@ import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
 import {
 	isPaletteSortableMode,
-	PALETTE_SORT_KEYS,
+	isSearchSortedMode,
+	paletteSortKeys,
 	paletteSortPresentation,
 } from "src/core/paletteSorting";
 import { ignoredToggleOptions, syncIgnoredToggle } from "src/features/palette/ignoredToggle";
@@ -536,7 +537,8 @@ export class PaletteView extends ItemView {
 		const canSort =
 			state.route.kind !== "other" &&
 			(this.tableView || state.route.kind !== "home") &&
-			isPaletteSortableMode(state.mode);
+			isPaletteSortableMode(state.mode) &&
+			!(this.tableControls && isSearchSortedMode(state.mode));
 		const sorting = this.tableControls
 			? this.tableControls.getSort()
 			: this.session.getSorting();
@@ -691,9 +693,12 @@ export class PaletteView extends ItemView {
 					!isPaletteSortableMode(state.mode)
 				)
 					return [];
-				return this.tableControls
-					? ["name", "path", "modified", "prior"]
-					: PALETTE_SORT_KEYS;
+				// 表の並べ替えは取得済みの行を手元で並べるので、検索の側で並べるモードには使わない。
+				if (this.tableControls)
+					return isSearchSortedMode(state.mode)
+						? []
+						: ["name", "path", "modified", "prior"];
+				return paletteSortKeys(state.mode);
 			},
 			getSorting: () => this.tableControls?.getSort() ?? this.session?.getSorting(),
 			setSorting: (sorting) => {
