@@ -91,7 +91,7 @@ export function toPaletteSelectionItem(
 			description: result.unavailable ? t("mode.unavailable") : result.secondary,
 			icon: result.icon,
 			pinned: options.pinned,
-			badge: result.alias,
+			shortcut: result.alias,
 			disabled: result.unavailable,
 		};
 	}

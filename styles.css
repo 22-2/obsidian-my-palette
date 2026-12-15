@@ -881,10 +881,8 @@
 	margin-top: 2px;
 }
 
-.my-palette-panel--view .my-palette-suggestion__badge {
+.my-palette-panel--view .my-palette-suggestion__meta {
 	max-width: 42%;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 
 .my-palette-panel--view .my-palette-suggestion__icon {
@@ -1109,13 +1107,70 @@
 }
 
 .my-palette-suggestion__badge {
-	flex: 0 0 auto;
-	margin-left: auto;
-	padding: 1px 5px;
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--my-palette-meta-height);
+	min-width: 0;
+	padding: 0 6px;
+	overflow: hidden;
 	border-radius: 999px;
-	background: var(--background-secondary-alt);
+	/* 半透明の塗りにして、通常の行でも選択の背景の上でも同じように見えるようにする。 */
+	background: var(--background-modifier-hover);
 	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
+	font-size: var(--my-palette-meta-font-size);
+	line-height: 1;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/*
+ * 行の右端の印(ピン・状態のバッジ・押すキー・数字キーの番号)。
+ * 種類ごとにばらばらだった大きさと書式を、高さと文字の大きさの共通の値にそろえる。
+ * 状態は塗りの丸いバッジ、押すキーは枠だけのキーの印、と見た目で役割を分ける。
+ */
+body {
+	--my-palette-meta-height: 16px;
+	--my-palette-meta-font-size: var(--font-ui-smaller);
+	--my-palette-meta-gap: 4px;
+	--my-palette-meta-radius: var(--radius-s);
+}
+
+.my-palette-suggestion__meta {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--my-palette-meta-gap);
+	min-width: 0;
+	margin-left: auto;
+}
+
+.my-palette-suggestion__pin {
+	display: inline-grid;
+	place-items: center;
+	color: var(--text-faint);
+}
+
+.my-palette-suggestion__pin svg {
+	width: 12px;
+	height: 12px;
+}
+
+.my-palette-keycap {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--my-palette-meta-height);
+	min-width: var(--my-palette-meta-height);
+	justify-content: center;
+	padding: 0 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--my-palette-meta-radius);
+	background: none;
+	color: var(--text-muted);
+	font-family: var(--font-monospace);
+	font-size: var(--my-palette-meta-font-size);
+	line-height: 1;
 	white-space: nowrap;
 }
 
@@ -1250,7 +1305,7 @@ td[data-column="status"][data-tone] {
  * Swap the sub-columns only in the tag selector: the reason badge sits in the
  * column next to the tag and the note count is aligned to the right edge.
  */
-.my-palette-tag-select .my-palette-suggestion__badge {
+.my-palette-tag-select .my-palette-suggestion__meta {
 	order: 1;
 	margin-left: 0;
 }
@@ -1326,21 +1381,43 @@ td[data-column="status"][data-tone] {
 	padding-left: 6px;
 }
 
-/* 数字キーで動かせる行の番号。行の右端に、控えめなキーの印として付ける。 */
-.my-palette-panel .suggestion-item[data-digit]::after {
+/*
+ * 数字キーで動かせる行の番号。9行すべてに枠を付けると右端が箱の列になって騒がしく、
+ * エイリアスのキーの印とも見分けにくいので、枠のない薄い数字にする。
+ * 幅を固定して、番号のない行とも右端の列と説明の位置をそろえる。
+ */
+.my-palette-panel .suggestion-item[data-digit]::after,
+.my-palette-panel [data-has-digits] .suggestion-item::after {
 	content: attr(data-digit);
+	display: inline-flex;
 	flex: none;
 	align-self: center;
-	margin-left: auto;
-	min-width: 1.4em;
-	padding: 0 0.3em;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 3px;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: var(--my-palette-meta-height);
+	height: var(--my-palette-meta-height);
+	margin-left: var(--my-palette-meta-gap);
 	color: var(--text-faint);
-	font-size: 0.7em;
-	line-height: 1.6;
-	text-align: center;
+	font-family: var(--font-monospace);
+	font-size: var(--my-palette-meta-font-size);
+	line-height: 1;
 	font-variant-numeric: tabular-nums;
+}
+
+.my-palette-panel [data-has-digits] .suggestion-item:not([data-digit])::after {
+	content: "";
+}
+
+.my-palette-panel .suggestion-item.is-active[data-digit]::after {
+	color: var(--text-muted);
+}
+
+/* 選択の背景の上では、既定の枠の色が背景に溶けるので、文字に近い色の枠にする。 */
+:is(.my-palette-suggest-modal, .my-palette-panel)
+	.suggestion-item:is(:hover, .is-selected)
+	.my-palette-keycap {
+	border-color: var(--text-faint);
 }
 
 /* Root Search groups mode entries and files under quiet headings. */
@@ -1349,11 +1426,6 @@ td[data-column="status"][data-tone] {
 	color: var(--text-faint);
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-semibold);
-}
-
-/* Aliases read as keys to type, so they share the monospace font with the chip. */
-.my-palette-suggest-modal[data-route="root"] .my-palette-suggestion__badge {
-	font-family: var(--font-monospace);
 }
 
 /* The filter field above a long action menu, and what hides actions that do not match it. */

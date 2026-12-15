@@ -333,6 +333,8 @@ export class SuggestionPanel<T> extends Component {
 		this.query = query ?? this.inputEl.value;
 		this.chooser.values = items.slice(0, this.limit);
 		this.digitRowIndexes = this.props.digitRows?.(this.chooser.values).slice(0, 9) ?? [];
+		// 番号のない行も同じ幅を空け、右端の列と説明の位置を番号のある行とそろえる。
+		this.resultContainerEl.toggleAttribute("data-has-digits", this.digitRowIndexes.length > 0);
 		this.chooser.selectedItem = this.chooser.values.length ? 0 : -1;
 		this.extendedSelection.reset(this.chooser.values.length);
 		this.selected = this.chooser.values[0] ?? null;

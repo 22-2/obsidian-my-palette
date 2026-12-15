@@ -55,10 +55,12 @@ class ConfirmPalette extends SelectionModal<SelectionItem> {
 			{
 				label: this.options.action,
 				icon: ICONS.warning,
-				badge: this.options.allowDoubleClick ? t("confirm.doubleClickBadge") : "Ctrl+Enter",
+				shortcut: this.options.allowDoubleClick
+					? t("confirm.doubleClickBadge")
+					: "Ctrl+Enter",
 				value: ACTION,
 			},
-			{ label: t("confirm.cancel"), icon: ICONS.close, badge: "Esc", value: CANCEL },
+			{ label: t("confirm.cancel"), icon: ICONS.close, shortcut: "Esc", value: CANCEL },
 		];
 	}
 

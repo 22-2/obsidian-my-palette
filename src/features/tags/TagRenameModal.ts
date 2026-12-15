@@ -91,7 +91,7 @@ export class TagRenameModal extends SelectionModal<SelectionItem> {
 				label: `#${from} → #${to}`,
 				description: t("tagRename.targets", { count: targets.length }),
 				icon: ICONS.ready,
-				badge: "Ctrl+Enter",
+				shortcut: "Ctrl+Enter",
 			},
 		];
 		if (this.isMerging(from, to))

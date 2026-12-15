@@ -74,3 +74,23 @@ describe("ブックマークのプレゼンテーション", () => {
 		expect(bookmark(undefined).pinned).toBe(false);
 	});
 });
+
+describe("モードの行の印", () => {
+	it("エイリアスは状態のバッジではなく、押すキーとして出します", () => {
+		const item = toPaletteSelectionItem(
+			{} as App,
+			{
+				id: "mode:notes",
+				mode: "mode-entry",
+				modeId: "notes",
+				primary: "ノート",
+				secondary: "Obsidian",
+				icon: "files",
+				alias: "n",
+			} as never,
+			{ openExternalMarkdownInObsidian: true, pinned: true },
+		);
+		expect(item).toMatchObject({ shortcut: "n", pinned: true });
+		expect(item.badge).toBeUndefined();
+	});
+});

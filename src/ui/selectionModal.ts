@@ -12,9 +12,12 @@ export interface SelectionItem {
 	description?: string;
 	descriptionTitle?: string;
 	icon?: string;
+	/** 行の状態や種類(H1、Git の変更、新規など)。 */
 	badge?: string;
 	/** バッジの色の種類。CSS の data-tone で色を付ける。 */
 	badgeTone?: string;
+	/** この行を選ぶために押すキーや入力(モードのエイリアス、Ctrl+Enter など)。キーの印で示す。 */
+	shortcut?: string;
 	pinned?: boolean;
 	tags?: string[];
 	tagsTitle?: string;
@@ -51,16 +54,7 @@ export function renderSelectionItem(
 		});
 		if (result.descriptionTitle) setTooltip(description, result.descriptionTitle);
 	}
-	if (result.badge) {
-		const badge = main.createSpan({ cls: "my-palette-suggestion__badge", text: result.badge });
-		if (result.badgeTone) badge.dataset.tone = result.badgeTone;
-	}
-	if (result.pinned) {
-		const pin = main.createSpan("my-palette-suggestion__icon");
-		setIcon(pin, ICONS.pin);
-		setTooltip(pin, t("home.pinned"));
-		pin.setAttribute("aria-label", t("home.pinned"));
-	}
+	renderSuggestionMeta(main, result);
 	if (result.tags?.length) {
 		// 一致したタグとキーワードは、コンパクトなファイル名・パスの行の下に、一致の理由を説明する。
 		const tags = body.createDiv("my-palette-suggestion__tags");
@@ -68,6 +62,26 @@ export function renderSelectionItem(
 		for (const tag of result.tags)
 			tags.createSpan({ cls: "my-palette-suggestion__tag", text: tag });
 	}
+}
+
+/**
+ * 行の右端の印。ピン、状態のバッジ、押すキーの順に1つの列へまとめ、どの一覧でも同じ並びと高さにする。
+ * 数字キーの番号は行そのものに付く(SuggestionPanel の data-digit)ので、この列のさらに右に並ぶ。
+ */
+function renderSuggestionMeta(main: HTMLElement, result: SelectionItem): void {
+	if (!result.pinned && !result.badge && !result.shortcut) return;
+	const meta = main.createSpan("my-palette-suggestion__meta");
+	if (result.pinned) {
+		const pin = meta.createSpan("my-palette-suggestion__pin");
+		setIcon(pin, ICONS.pin);
+		setTooltip(pin, t("home.pinned"));
+		pin.setAttribute("aria-label", t("home.pinned"));
+	}
+	if (result.badge) {
+		const badge = meta.createSpan({ cls: "my-palette-suggestion__badge", text: result.badge });
+		if (result.badgeTone) badge.dataset.tone = result.badgeTone;
+	}
+	if (result.shortcut) meta.createEl("kbd", { cls: "my-palette-keycap", text: result.shortcut });
 }
 
 /** 候補の表示内容と検索方法だけを定義する選択モーダル。 */
