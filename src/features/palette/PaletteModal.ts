@@ -35,11 +35,12 @@ import { populatePaletteResultMenu } from "src/features/palette/actions/resultCo
 import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import type { PaletteRestoreState } from "src/features/palette/restoreState";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
+import { paletteSortPresentation } from "src/core/paletteSorting";
 import {
-	isPaletteSortableMode,
-	paletteSortKeys,
-	paletteSortPresentation,
-} from "src/core/paletteSorting";
+	canSortPalette,
+	paletteSortOptions,
+	type PaletteSortContext,
+} from "src/features/palette/paletteSortAvailability";
 import { t } from "src/i18n";
 
 export interface PaletteModalOptions {
@@ -172,14 +173,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			containerEl: this.inputEl.parentElement ?? this.modalEl,
 			hostEl: this.modalEl,
 			getContext: (input) => this.session.getSearchHistoryContext(input),
-			getSortOptions: () => {
-				const state = this.session.current;
-				return state.route.kind !== "other" &&
-					!(this.modeEntries && state.route.kind === "home") &&
-					isPaletteSortableMode(state.mode)
-					? paletteSortKeys(state.mode)
-					: [];
-			},
+			getSortOptions: () => paletteSortOptions(this.session.current, this.sortContext),
 			getSorting: () => this.session.getSorting(),
 			setSorting: (sorting) => {
 				this.session.setSorting(sorting);
@@ -325,14 +319,16 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 					this.session.savedSourceFiles ?? this.sourceFiles,
 				),
 		);
-		const canSort =
-			state.route.kind !== "other" &&
-			!(this.modeEntries && state.route.kind === "home") &&
-			isPaletteSortableMode(state.mode);
 		this.updateSortStatus(
-			canSort ? paletteSortPresentation(this.session.getSorting()) : undefined,
+			canSortPalette(state, this.sortContext)
+				? paletteSortPresentation(this.session.getSorting())
+				: undefined,
 			(event, button) => this.surface.historyControls?.openSortMenu(event, button),
 		);
+	}
+
+	private get sortContext(): PaletteSortContext {
+		return { modeEntries: this.modeEntries, sortsLocally: false };
 	}
 
 	protected override sectionOf(result: PaletteResult): string | undefined {

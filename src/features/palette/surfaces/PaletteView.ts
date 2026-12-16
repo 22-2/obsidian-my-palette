@@ -44,12 +44,12 @@ import {
 } from "src/platform/openExternalMarkdown";
 import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
+import { paletteSortPresentation } from "src/core/paletteSorting";
 import {
-	isPaletteSortableMode,
-	isSearchSortedMode,
-	paletteSortKeys,
-	paletteSortPresentation,
-} from "src/core/paletteSorting";
+	canSortPalette,
+	paletteSortOptions,
+	type PaletteSortContext,
+} from "src/features/palette/paletteSortAvailability";
 import { PaletteTableControls } from "src/features/palette/table/PaletteTableControls";
 import {
 	normalizePaletteTableState,
@@ -497,14 +497,14 @@ export class PaletteView extends ItemView {
 		this.surface?.historyControls?.update(state.input);
 	}
 
+	private get sortContext(): PaletteSortContext {
+		return { modeEntries: !this.tableView, sortsLocally: this.tableControls !== undefined };
+	}
+
 	private updateSortStatus(): void {
 		if (!this.panel || !this.session) return;
 		const state = this.session.current;
-		const canSort =
-			state.route.kind !== "other" &&
-			(this.tableView || state.route.kind !== "home") &&
-			isPaletteSortableMode(state.mode) &&
-			!(this.tableControls && isSearchSortedMode(state.mode));
+		const canSort = canSortPalette(state, this.sortContext);
 		const sorting = this.tableControls
 			? this.tableControls.getSort()
 			: this.session.getSorting();
@@ -645,22 +645,8 @@ export class PaletteView extends ItemView {
 					category: "file",
 					includeIgnored: false,
 				},
-			getSortOptions: () => {
-				const state = this.session?.current;
-				if (
-					!state ||
-					state.route.kind === "other" ||
-					(!this.tableView && state.route.kind === "home") ||
-					!isPaletteSortableMode(state.mode)
-				)
-					return [];
-				// 表の並べ替えは取得済みの行を手元で並べるので、検索の側で並べるモードには使わない。
-				if (this.tableControls)
-					return isSearchSortedMode(state.mode)
-						? []
-						: ["name", "path", "modified", "prior"];
-				return paletteSortKeys(state.mode);
-			},
+			getSortOptions: () =>
+				this.session ? paletteSortOptions(this.session.current, this.sortContext) : [],
 			getSorting: () => this.tableControls?.getSort() ?? this.session?.getSorting(),
 			setSorting: (sorting) => {
 				if (this.tableControls) this.tableControls.setSort(sorting);
