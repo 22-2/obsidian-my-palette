@@ -2,3 +2,5 @@ allowBuilds:
     electron: true
     esbuild: true
     obsidian-e2e-toolkit: false
+minimumReleaseAgeExclude:
+    - "@22-2/obsidian-magical-editor@1.0.21"

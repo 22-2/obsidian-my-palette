@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@22-2/obsidian-magical-editor':
-        specifier: 1.0.20
-        version: 1.0.20(obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13))
+        specifier: 1.0.21
+        version: 1.0.21(obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13))
       '@codemirror/merge':
         specifier: 6.12.3
         version: 6.12.3
@@ -260,8 +260,8 @@ importers:
 
 packages:
 
-  '@22-2/obsidian-magical-editor@1.0.20':
-    resolution: {integrity: sha512-0zbJ7bLtuawLI2Xcl5f+J2Nei49vO/Rgm+20JOq1bmbt7kEavNBBgerG3J7IA1Rq05xs8AfV9hQW+L2OJTtSBQ==, tarball: https://npm.pkg.github.com/download/@22-2/obsidian-magical-editor/1.0.20/ad43b57dcbac4a6e1d9d28fecf0d98337ec653bf}
+  '@22-2/obsidian-magical-editor@1.0.21':
+    resolution: {integrity: sha512-ivfX+4/3vYtS9xEmOXudQczA9ycCTE/ahbR29Od4cAaf2nnS19qHpGB8lxAKCJNEIcbGBAJ7cPc3hdsHzCsLtA==, tarball: https://npm.pkg.github.com/download/@22-2/obsidian-magical-editor/1.0.21/f98ee9c552b340d18beb9581aa3733dfbc20c58c}
     peerDependencies:
       obsidian: '>=1.12.0'
 
@@ -1459,6 +1459,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   globals@14.0.0:
     resolution: {integrity: sha512-oahGvuMGQlPw/ivIYBjVSrWAfWLBeku5tpPE2fOPLi+WHffIWbuh2tCjhyQhTBPMf5E9jDEH4FOmTYgYwbKwtQ==}
@@ -2410,7 +2411,7 @@ packages:
 
 snapshots:
 
-  '@22-2/obsidian-magical-editor@1.0.20(obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13))':
+  '@22-2/obsidian-magical-editor@1.0.21(obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13))':
     dependencies:
       obsidian: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
 
