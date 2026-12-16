@@ -26,7 +26,7 @@ describe("ホットキースコープラベル", () => {
 			"パレット, タグ挿入セレクター, MOC 挿入セレクター",
 		);
 		expect(hotkeyScopeLabel(HOTKEY_ACTIONS.focusInput.scopes)).toBe(
-			"タグ挿入セレクター, MOC 挿入セレクター, MOC 削除セレクター, プロパティの値セレクター",
+			"タグ挿入セレクター, MOC 挿入セレクター, MOC 削除セレクター",
 		);
 		expect(hotkeyScopeLabel(HOTKEY_ACTIONS.enterMode.scopes)).toBe("パレット");
 	});
@@ -229,8 +229,8 @@ describe("レンダリングショートカットテーブル", () => {
 				rows: 1,
 			},
 			{
-				name: "タグ挿入セレクター, MOC 挿入セレクター, MOC 削除セレクター, プロパティの値セレクター",
-				chips: ["タグ", "MOC +", "MOC −", "プロパティ"],
+				name: "タグ挿入セレクター, MOC 挿入セレクター, MOC 削除セレクター",
+				chips: ["タグ", "MOC +", "MOC −"],
 				rows: 2,
 			},
 		]);
