@@ -1,6 +1,7 @@
 import { Notice, type App, type TFile } from "obsidian";
 import { PaletteMenu } from "src/ui/paletteMenu";
 import { showMenuAtEvent } from "src/ui/menus";
+import { ActiveMenu } from "src/ui/activeMenu";
 import { homeItemId } from "src/features/palette/homeItems";
 import type MyPalettePlugin from "src/main";
 import {
@@ -89,7 +90,7 @@ function sourceFooterText(
 export class PaletteModal extends SelectionModal<PaletteResult> {
 	private readonly session: PaletteSearchSession;
 	private readonly contentPreview: ContentPreview;
-	private activeMenu?: PaletteMenu;
+	private readonly activeMenu = new ActiveMenu();
 	private historyControls?: PaletteHistoryControls;
 	private ignoredToggle?: PanelSwitch;
 	private gitMatchToggle?: PanelSwitch;
@@ -254,8 +255,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		// このセッションが要求のシグナルを持つ。共有のクライアントをここでキャンセルすると、
 		// まだ開いているサイドバーのビューの検索も中断してしまうため。
 		this.session.dispose();
-		this.activeMenu?.close();
-		this.activeMenu = undefined;
+		this.activeMenu.close();
 		this.historyControls?.destroy();
 		this.historyControls = undefined;
 		this.ignoredToggle = undefined;
@@ -342,7 +342,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 
 	protected override onSuggestionContextMenu(result: PaletteResult, event: MouseEvent): void {
 		this.selected = result;
-		const menu = this.replaceActiveMenu(new PaletteMenu());
+		const menu = this.activeMenu.replace(new PaletteMenu());
 		populatePaletteResultMenu({
 			app: this.app,
 			plugin: this.plugin,
@@ -571,15 +571,6 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		this.refreshSuggestions();
 		this.inputEl.focus({ preventScroll: true });
 		this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
-	}
-
-	private replaceActiveMenu(menu: PaletteMenu): PaletteMenu {
-		this.activeMenu?.close();
-		this.activeMenu = menu;
-		menu.onHide(() => {
-			if (this.activeMenu === menu) this.activeMenu = undefined;
-		});
-		return menu;
 	}
 
 	/** 選んだ結果を、それぞれ新しいタブで開く。パレットを閉じてフォーカスを移すのは、最後の1件だけ。 */

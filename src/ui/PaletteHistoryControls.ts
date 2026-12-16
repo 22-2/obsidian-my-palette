@@ -1,6 +1,7 @@
 import type { SearchHistoryCategory } from "src/core/searchHistoryTypes";
 import { Notice, setIcon } from "obsidian";
 import { PaletteMenu, type PaletteMenuItem } from "src/ui/paletteMenu";
+import { ActiveMenu } from "src/ui/activeMenu";
 import { markKeyboardMenuEvent, showMenuAtEvent } from "src/ui/menus";
 import type MyPalettePlugin from "src/main";
 import type { PaletteResult } from "src/core/results";
@@ -101,7 +102,7 @@ export class PaletteHistoryControls {
 	private readonly suggest: SearchHistorySuggest;
 	private readonly eventController = new AbortController();
 	private readonly buttons: HTMLElement[] = [];
-	private activeMenu?: PaletteMenu;
+	private readonly activeMenu = new ActiveMenu();
 	private historyButton?: HTMLButtonElement;
 	private optionsButton?: HTMLButtonElement;
 
@@ -123,7 +124,7 @@ export class PaletteHistoryControls {
 		// Why: サイドバーの外枠は、プラグインを解除せずに作り直されることがある。そのため、
 		// 古い外枠が持つリスナーは同時に解放しなければならない。
 		this.eventController.abort();
-		this.activeMenu?.close();
+		this.activeMenu.close();
 		this.unsubscribeDisplay();
 		this.options.hostEl.removeClass("my-palette-highlight-disabled");
 		this.suggest.destroy();
@@ -132,7 +133,7 @@ export class PaletteHistoryControls {
 
 	close(): void {
 		// 結果の押下はイベントの伝播を止めるので、ホストは両方のオーバーレイを明示的に閉じる。
-		this.activeMenu?.close();
+		this.activeMenu.close();
 		this.suggest.close();
 	}
 
@@ -168,7 +169,7 @@ export class PaletteHistoryControls {
 		// そのため、最初に起きる pointerdown で状態を読む。
 		let menuWasOpen = false;
 		this.listen(optionsButton, "pointerdown", () => {
-			menuWasOpen = this.activeMenu !== undefined;
+			menuWasOpen = this.activeMenu.isOpen;
 		});
 		this.listen(optionsButton, "mousedown", consumePointerEvent);
 		this.listen(optionsButton, "click", (event) => {
@@ -176,7 +177,7 @@ export class PaletteHistoryControls {
 			const shouldClose = menuWasOpen;
 			menuWasOpen = false;
 			if (shouldClose) {
-				this.activeMenu?.close();
+				this.activeMenu.close();
 				return;
 			}
 			this.showOptionsMenu(event);
@@ -234,7 +235,7 @@ export class PaletteHistoryControls {
 	 * Enter ですぐ動く。もう一度キーを押すと閉じる。
 	 */
 	private toggleOptionsMenuFromKeyboard(): void {
-		if (this.activeMenu) {
+		if (this.activeMenu.isOpen) {
 			this.activeMenu.close();
 			return;
 		}
@@ -361,16 +362,11 @@ export class PaletteHistoryControls {
 
 	private replaceActiveMenu(): PaletteMenu {
 		this.close();
-		const menu = new PaletteMenu();
-		this.activeMenu = menu;
-		menu.onHide(() => {
-			if (this.activeMenu === menu) this.activeMenu = undefined;
-		});
-		return menu;
+		return this.activeMenu.replace(new PaletteMenu());
 	}
 
 	private toggleSortMenuFromKeyboard(): void {
-		if (this.activeMenu) {
+		if (this.activeMenu.isOpen) {
 			this.activeMenu.close();
 			return;
 		}
@@ -568,7 +564,7 @@ export class PaletteHistoryControls {
 	}
 
 	private show(): void {
-		this.activeMenu?.close();
+		this.activeMenu.close();
 		const { inputEl, plugin } = this.options;
 		const context = this.options.getContext(inputEl.value);
 		this.suggest.show(

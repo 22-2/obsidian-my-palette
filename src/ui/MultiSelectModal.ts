@@ -1,6 +1,7 @@
 import { Notice, setIcon, type App } from "obsidian";
 import { PaletteMenu } from "src/ui/paletteMenu";
 import { showMenuAtEvent } from "src/ui/menus";
+import { ActiveMenu } from "src/ui/activeMenu";
 import { BaseSuggestModal } from "src/ui/baseSuggestModal";
 import {
 	renderSelectionItem,
@@ -80,7 +81,7 @@ export abstract class MultiSelectModal<V> extends BaseSuggestModal<MultiSelectCa
 	private readonly toggled = new Map<string, MultiSelectCandidate<V>>();
 	private confirmedChanges?: MultiSelectChanges<V>;
 	private resolveResult?: (changes: MultiSelectChanges<V> | null) => void;
-	private activeMenu?: PaletteMenu;
+	private readonly activeMenu = new ActiveMenu();
 	private checkedButtonEl?: HTMLElement;
 	private checkedCountEl?: HTMLElement;
 	private readonly candidateLimit = this.limit;
@@ -236,7 +237,7 @@ export abstract class MultiSelectModal<V> extends BaseSuggestModal<MultiSelectCa
 		// メニューはパレット自身のメニューと同じく、選ばれた行に対して働く。
 		const selected = this.getSelectedItems();
 		const targets = selected.length > 0 ? selected : [candidate];
-		const menu = this.replaceActiveMenu(new PaletteMenu());
+		const menu = this.activeMenu.replace(new PaletteMenu());
 		this.populateSelectionMenu(menu, targets, () => this.close());
 		this.addCheckMenuItems(menu, targets);
 		this.addRemovalMenuItem(menu, targets);
@@ -256,7 +257,7 @@ export abstract class MultiSelectModal<V> extends BaseSuggestModal<MultiSelectCa
 	// Why: パネルは行の mousedown の伝播を止めるので、ユーザーが行をクリックしても、
 	// Obsidian 自身は開いたメニューを閉じられない。
 	protected override onResultFocus(): void {
-		this.activeMenu?.close();
+		this.activeMenu.close();
 	}
 
 	protected override onSelectionModalOpen(): void {
@@ -274,7 +275,7 @@ export abstract class MultiSelectModal<V> extends BaseSuggestModal<MultiSelectCa
 	}
 
 	protected override onSelectionModalClose(): void {
-		this.activeMenu?.close();
+		this.activeMenu.close();
 		this.resolveResult?.(this.confirmedChanges ?? null);
 		this.resolveResult = undefined;
 	}
@@ -352,15 +353,6 @@ export abstract class MultiSelectModal<V> extends BaseSuggestModal<MultiSelectCa
 		this.updateCheckedButton();
 		this.keepListedOrder = true;
 		this.refreshSuggestionsKeepingSelection((a, b) => a.key === b.key);
-	}
-
-	private replaceActiveMenu(menu: PaletteMenu): PaletteMenu {
-		this.activeMenu?.close();
-		this.activeMenu = menu;
-		menu.onHide(() => {
-			if (this.activeMenu === menu) this.activeMenu = undefined;
-		});
-		return menu;
 	}
 
 	private addCheckMenuItems(
@@ -466,7 +458,7 @@ export abstract class MultiSelectModal<V> extends BaseSuggestModal<MultiSelectCa
 	private showCheckedMenu(event: MouseEvent): void {
 		if (this.toggled.size === 0) return;
 		const changes = pendingChanges(this.pendingCandidates(), this.toggledKeys());
-		const menu = this.replaceActiveMenu(new PaletteMenu());
+		const menu = this.activeMenu.replace(new PaletteMenu());
 		menu.addItem((item) =>
 			item
 				.setTitle(runTitle(changes, this.multiSelect.actionLabel, "checked"))

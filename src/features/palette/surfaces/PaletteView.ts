@@ -1,6 +1,7 @@
 import { ItemView, Menu, Notice, Scope, TFile, type WorkspaceLeaf } from "obsidian";
 import { PaletteMenu } from "src/ui/paletteMenu";
 import { showMenuAtEvent } from "src/ui/menus";
+import { ActiveMenu } from "src/ui/activeMenu";
 import { homeItemId } from "src/features/palette/homeItems";
 import type MyPalettePlugin from "src/main";
 import {
@@ -130,7 +131,7 @@ export class PaletteView extends ItemView {
 	private gitMatchToggle?: PanelSwitch;
 	private auditKindChoice?: PanelChoice<AuditKind>;
 	private bookmarkViewChoice?: PanelChoice<BookmarkView>;
-	private activeMenu?: PaletteMenu;
+	private readonly activeMenu = new ActiveMenu();
 	private readonly leafTracker: PaletteLeafTracker;
 	private readonly fileListRefresh = new FileListRefresh(
 		this.app,
@@ -289,8 +290,7 @@ export class PaletteView extends ItemView {
 		this.contentPreview?.dispose();
 		this.contentPreview = undefined;
 		this.fileListRefresh.cancel();
-		this.activeMenu?.close();
-		this.activeMenu = undefined;
+		this.activeMenu.close();
 		this.historyControls?.destroy();
 		this.historyControls = undefined;
 		if (this.tableControls) this.removeChild(this.tableControls);
@@ -313,7 +313,7 @@ export class PaletteView extends ItemView {
 		this.homeView = undefined;
 		this.restoringHome = false;
 		this.lastRoute = "home";
-		this.activeMenu?.close();
+		this.activeMenu.close();
 		this.historyControls?.destroy();
 		this.historyControls = undefined;
 		if (this.tableControls) this.removeChild(this.tableControls);
@@ -611,12 +611,7 @@ export class PaletteView extends ItemView {
 
 	private showSourceMenu(event: MouseEvent): void {
 		if (this.session?.savedSourceFiles) return;
-		this.activeMenu?.close();
-		const menu = new PaletteMenu();
-		this.activeMenu = menu;
-		menu.onHide(() => {
-			if (this.activeMenu === menu) this.activeMenu = undefined;
-		});
+		const menu = this.activeMenu.replace(new PaletteMenu());
 		const canPin = this.sourcePinned || this.leafTracker.currentSourceFile() !== undefined;
 		menu.addItem((item) =>
 			item
@@ -889,12 +884,7 @@ export class PaletteView extends ItemView {
 		event: MouseEvent,
 		selectedItems: PaletteResult[],
 	): void {
-		this.activeMenu?.close();
-		const menu = new PaletteMenu();
-		this.activeMenu = menu;
-		menu.onHide(() => {
-			if (this.activeMenu === menu) this.activeMenu = undefined;
-		});
+		const menu = this.activeMenu.replace(new PaletteMenu());
 		populatePaletteResultMenu({
 			app: this.app,
 			plugin: this.plugin,
