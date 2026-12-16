@@ -1,4 +1,4 @@
-import { Notice, type App, type TFile } from "obsidian";
+import { type App, type TFile } from "obsidian";
 import { PaletteMenu } from "src/ui/paletteMenu";
 import { showMenuAtEvent } from "src/ui/menus";
 import { ActiveMenu } from "src/ui/activeMenu";
@@ -6,13 +6,10 @@ import { homeItemId } from "src/features/palette/homeItems";
 import type MyPalettePlugin from "src/main";
 import {
 	choosingOpensMenu,
-	type EverythingScope,
 	type PaletteMode,
 	type PaletteResult,
 	usesSourceNote,
 	isBookmarkGroupResult,
-	type AuditKind,
-	type BookmarkGroupResult,
 } from "src/core/results";
 import {
 	SelectionModal,
@@ -25,21 +22,16 @@ import { canPreviewResult } from "src/features/palette/resultPreview";
 import type { ActionKind } from "src/features/palette/resultActions";
 import {
 	PaletteSearchSession,
-	paletteRouteChrome,
 	palettePageFooter,
 	paletteSectionOf,
 	paletteDigitRows,
 	type FixedPaletteMode,
 	type PaletteSearchState,
 } from "src/features/palette/PaletteSearchSession";
+import { PaletteSurfaceController } from "src/features/palette/PaletteSurfaceController";
 import { ContentPreview } from "src/features/palette/contentPreview";
 import { toPaletteSelectionItem } from "src/features/palette/resultPresentation";
 import { populatePaletteResultMenu } from "src/features/palette/actions/resultContextMenu";
-import {
-	gitMatchToggleOptions,
-	syncGitMatchToggle,
-} from "src/features/palette/actions/gitMatchView";
-import { addSaveSearchAction } from "src/features/palette/actions/savedSearchMenu";
 import { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import type { PaletteRestoreState } from "src/features/palette/restoreState";
 import { PALETTE_HISTORY_CATEGORIES } from "src/features/palette/searchHistory";
@@ -48,17 +40,6 @@ import {
 	paletteSortKeys,
 	paletteSortPresentation,
 } from "src/core/paletteSorting";
-import { ignoredToggleOptions, syncIgnoredToggle } from "src/features/palette/ignoredToggle";
-import { createAuditKindChoice, syncAuditKindChoice } from "src/features/palette/auditKindChoice";
-import {
-	createBookmarkViewChoice,
-	syncBookmarkViewChoice,
-} from "src/features/palette/bookmarkViewChoice";
-import { bookmarkGroupPage, bookmarkGroupPathOf } from "src/features/palette/bookmarkGroupPage";
-import { addBookmarkModeMenuItems } from "src/features/palette/actions/bookmarkModeMenu";
-import type { BookmarkView } from "src/core/bookmarkView";
-import type { MenuChoice, PanelChoice } from "src/ui/panelChoice";
-import type { PanelSwitch } from "src/ui/panelSwitch";
 import { t } from "src/i18n";
 
 export interface PaletteModalOptions {
@@ -89,17 +70,10 @@ function sourceFooterText(
 
 export class PaletteModal extends SelectionModal<PaletteResult> {
 	private readonly session: PaletteSearchSession;
+	private readonly surface: PaletteSurfaceController;
 	private readonly contentPreview: ContentPreview;
 	private readonly activeMenu = new ActiveMenu();
-	private historyControls?: PaletteHistoryControls;
-	private ignoredToggle?: PanelSwitch;
-	private gitMatchToggle?: PanelSwitch;
-	private auditKindChoice?: PanelChoice<AuditKind>;
-	private bookmarkViewChoice?: PanelChoice<BookmarkView>;
-	private mode: PaletteMode = "file";
-	private everythingScope: EverythingScope = "vault";
 	private state?: PaletteSearchState;
-	private homeView?: { activeIndex: number; scrollTop: number; id?: string };
 	private readonly modeEntries: boolean;
 	private readonly restore?: PaletteRestoreState;
 	private readonly sourceFile?: TFile;
@@ -145,21 +119,43 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			onStateChange: (state) => {
 				if (this.state?.input !== state.input || this.state?.mode !== state.mode)
 					this.contentPreview.reset();
-				if (this.state?.route.kind === "home" && state.route.kind !== "home")
-					this.rememberHomeView();
+				this.surface.observeRoute(state.route);
 				this.state = state;
 				// `alias + Space` moves into a mode and leaves only the query behind.
 				if (this.inputEl.value !== state.input) this.panelInput(state.input);
-				this.mode = state.mode;
-				this.everythingScope = state.everythingScope;
 				this.updateMatchQuery(state.query);
-				this.updateMode();
+				this.updateMode(state);
 				this.updateResultCount(state.resultCount);
 				if (state.error) this.emptyStateText = state.error;
 				// Why: 残す結果がない検索は、古い行の代わりにスピナーを出す。背景の再読み込みは結果を残す。
 				if (state.loading && !state.results.length) this.clearSuggestions();
 			},
 		});
+		this.surface = new PaletteSurfaceController(
+			this.plugin,
+			this.session,
+			{
+				setInput: (input) => {
+					this.panelInput(input);
+					this.refreshSuggestions();
+				},
+				clearResults: () => this.clearSuggestions(),
+				refresh: () => this.refreshSuggestions(),
+				focusInput: () => this.focusSearchInput(),
+				currentView: () => this.currentResultView(),
+				selectedId: () => this.getSelectedItem()?.id,
+				restoreView: (view, matches) => this.restoreResultView(view, matches),
+				showMessage: (message) => {
+					this.emptyStateText = message;
+				},
+				addSwitch: (options) => this.addSwitch(options),
+				updatePlaceholder: (placeholder) => this.updatePlaceholder(placeholder),
+				setModeChip: (chip) => this.setModeChip(chip),
+				setAttribute: (name, value) => this.modalEl.setAttribute(name, value),
+				close: () => this.close(),
+			},
+			{ modeEntries },
+		);
 	}
 
 	protected override onSelectionModalOpen(): void {
@@ -168,7 +164,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		// 実行したコマンドが最近使った順で上へ動くように、並びは開き直すまでに変わりうる。
 		// 行の位置ではなく、選んでいた結果を選び直す。
 		if (restore) this.restoreResultView(restore, (item) => item.id === restore.id);
-		this.historyControls = new PaletteHistoryControls({
+		this.surface.historyControls = new PaletteHistoryControls({
 			plugin: this.plugin,
 			surface: "palette",
 			historyCategories: PALETTE_HISTORY_CATEGORIES,
@@ -189,7 +185,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 				this.session.setSorting(sorting);
 				this.refreshSuggestionsKeepingSelection((left, right) => left.id === right.id);
 			},
-			apply: (result) => this.applySearchHistory(result),
+			apply: (result) => this.surface.applySearchHistory(result),
 			openSettings: () => {
 				this.close();
 				this.plugin.openSettings();
@@ -198,38 +194,13 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			moveToSidebar: () => this.moveToSidebar(),
 			moveToCenter: () => this.moveToSidebar("center"),
 			getSwitches: () => this.switches,
-			populateActions: (menu) => {
-				addSaveSearchAction(menu, this.plugin, this.session.captureSavedSearch());
-				this.populateBookmarkActions(menu);
-			},
-			getChoices: () => this.choices(),
+			populateActions: (menu) =>
+				this.surface.populateOptionActions(menu, this.session.captureSavedSearch()),
+			getChoices: () => this.surface.choices(),
 			showHighlightOption: false,
 			showFileSearchOptions: true,
 		});
-		this.auditKindChoice = createAuditKindChoice(this.plugin, () => {
-			this.session.clearSavedAuditKind();
-			this.updateMode();
-			this.refreshSuggestions();
-		});
-		this.bookmarkViewChoice = createBookmarkViewChoice(this.plugin, () => {
-			// Why: フラットビューにはグループの階層がないので、切り替えたら最上位の一覧へ戻す。
-			this.session.leavePages();
-			this.refreshSuggestions();
-		});
-		this.ignoredToggle = this.addSwitch(
-			ignoredToggleOptions(this.session.current.ignoredScope, (value) => {
-				this.session.setIgnoredScope(value);
-				this.refreshSuggestions();
-			}),
-		);
-		syncIgnoredToggle(this.ignoredToggle, this.mode);
-		this.gitMatchToggle = this.addSwitch(
-			gitMatchToggleOptions((matchesOnly) => {
-				this.session.setGitShowAll(!matchesOnly);
-				this.refreshSuggestions();
-			}),
-		);
-		syncGitMatchToggle(this.gitMatchToggle, this.session.current.route);
+		this.surface.createControls();
 	}
 
 	/** 次の「ホームを開く」で再開するもの: 入力、範囲のオプション、行とスクロール位置。 */
@@ -256,31 +227,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		// まだ開いているサイドバーのビューの検索も中断してしまうため。
 		this.session.dispose();
 		this.activeMenu.close();
-		this.historyControls?.destroy();
-		this.historyControls = undefined;
-		this.ignoredToggle = undefined;
-		this.gitMatchToggle = undefined;
-		this.auditKindChoice = undefined;
-		this.bookmarkViewChoice = undefined;
-	}
-
-	/** ブックマークのモードの画面の操作を、オプションのメニューに加える。 */
-	private populateBookmarkActions(menu: PaletteMenu): void {
-		if (this.mode !== "bookmark") return;
-		addBookmarkModeMenuItems({
-			menu,
-			plugin: this.plugin,
-			groupPath: bookmarkGroupPathOf(this.session.current.route),
-			onBookmarksChanged: () => this.refreshSuggestions(),
-			onNoteActionDone: () => this.close(),
-		});
-	}
-
-	private choices(): MenuChoice[] {
-		const choices: MenuChoice[] = [];
-		if (this.auditKindChoice) choices.push(this.auditKindChoice);
-		if (this.bookmarkViewChoice) choices.push(this.bookmarkViewChoice);
-		return choices;
+		this.surface.dispose();
 	}
 
 	protected override highlightOptions(): SelectionHighlightOptions {
@@ -319,7 +266,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 
 	protected override async onSuggestionMiddleClick(result: PaletteResult): Promise<void> {
 		if (result.mode === "search-history") {
-			this.applySearchHistory(result);
+			this.surface.applySearchHistory(result);
 			return;
 		}
 		const activeLeaf = this.app.workspace.getMostRecentLeaf();
@@ -353,7 +300,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			activate: (action, selected) => this.activatePaletteResult(action, selected),
 			openSelected: (selected) => this.openAllInTabs(selected),
 			openInBackground: (selected) => this.openResultInBackground(selected),
-			applySearchHistory: (history) => this.applySearchHistory(history),
+			applySearchHistory: (history) => this.surface.applySearchHistory(history),
 			onNoteActionSelected: () => this.close(),
 			onNoteActionDone: () => this.close(),
 			onResultsChanged: () => this.refreshSuggestions(),
@@ -367,32 +314,13 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		return await this.session.search(input);
 	}
 
-	private updateMode(): void {
-		const state = this.state ?? this.session.current;
-		this.modalEl.setAttribute("data-route", state.route.kind);
-		const chrome = paletteRouteChrome(
-			state,
-			this.session.modeAlias,
-			this.modeEntries,
-			this.session.auditKind,
-		);
-		this.updatePlaceholder(chrome.placeholder);
-		this.setModeChip(chrome.chip);
-		this.modalEl.setAttribute("data-mode", this.mode);
-		this.modalEl.setAttribute("data-everything-scope", this.everythingScope);
-		syncIgnoredToggle(this.ignoredToggle, this.mode);
-		syncGitMatchToggle(this.gitMatchToggle, state.route);
-		syncAuditKindChoice(this.auditKindChoice, this.mode, this.session.auditKind);
-		syncBookmarkViewChoice(
-			this.bookmarkViewChoice,
-			this.mode,
-			this.plugin.settings.bookmark.view,
-		);
+	private updateMode(state: PaletteSearchState): void {
+		this.surface.render(state);
 		this.updateFooterText(
 			palettePageFooter(state.route) ??
 				sourceFooterText(
 					this.app,
-					this.mode,
+					state.mode,
 					this.session.savedSourceFiles?.[0] ?? this.sourceFile,
 					this.session.savedSourceFiles ?? this.sourceFiles,
 				),
@@ -403,7 +331,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 			isPaletteSortableMode(state.mode);
 		this.updateSortStatus(
 			canSort ? paletteSortPresentation(this.session.getSorting()) : undefined,
-			(event, button) => this.historyControls?.openSortMenu(event, button),
+			(event, button) => this.surface.historyControls?.openSortMenu(event, button),
 		);
 	}
 
@@ -412,62 +340,21 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 	}
 
 	protected override onSuggestionEscape(): void {
-		if (this.returnFromPage()) return;
-		if (this.state && this.state.route.kind !== "home") this.returnToHome();
-		else this.close();
+		if (!this.surface.goBack()) this.close();
 	}
 
 	protected override onEmptyBackspace(): boolean {
-		if (this.returnFromPage()) return true;
-		if (this.state?.route.kind === "home" || !this.state) return false;
-		this.returnToHome();
-		return true;
+		return this.surface.goBack();
 	}
 
 	protected override onSuggestionTab(result: PaletteResult): boolean {
 		if (result.mode !== "mode-entry") return false;
-		this.enterMode(result);
+		this.surface.enterMode(result);
 		return true;
 	}
 
 	protected override onModeChipClick(): void {
-		if (!this.returnFromPage()) this.returnToHome();
-	}
-
-	private returnFromPage(): boolean {
-		const previous = this.session.returnFromPage();
-		if (!previous) return false;
-		this.restoreResultView(previous.view, (item) => item.id === previous.view.id);
-		this.panelInput(previous.input);
-		this.refreshSuggestions();
-		this.focusSearchInput();
-		return true;
-	}
-
-	private enterMode(result: Extract<PaletteResult, { mode: "mode-entry" }>): void {
-		if (result.unavailable) return;
-		if (this.session.current.route.kind === "home") this.rememberHomeView();
-		this.session.enterMode(result.modeId);
-		this.panelInput("");
-		this.clearSuggestions();
-		this.refreshSuggestions();
-		this.focusSearchInput();
-	}
-
-	private rememberHomeView(): void {
-		if (this.homeView) return;
-		this.homeView = { ...this.currentResultView(), id: this.getSelectedItem()?.id };
-	}
-
-	/** 入力を空にして Home に戻り、元の一覧位置を復元する。 */
-	private returnToHome(): void {
-		this.session.returnToHome();
-		const view = this.homeView;
-		this.homeView = undefined;
-		if (view) this.restoreResultView(view, (item) => item.id === view.id);
-		this.panelInput("");
-		this.refreshSuggestions();
-		this.focusSearchInput();
+		if (!this.surface.returnFromPage()) this.surface.returnToHome();
 	}
 
 	private panelInput(input: string): void {
@@ -498,43 +385,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 		result: PaletteResult,
 		closePalette = true,
 	): Promise<void> {
-		if (!result) return;
-		if (result.mode === "search-history") {
-			this.applySearchHistory(result);
-			return;
-		}
-		if (result.mode === "mode-entry") {
-			this.enterMode(result);
-			return;
-		}
-		if (result.mode === "saved-search") {
-			if (action !== "primary") return;
-			const error = this.session.activateSavedSearch(result.search);
-			if (error) {
-				new Notice(error);
-				return;
-			}
-			this.ignoredToggle?.set(result.search.includeIgnored);
-			this.panelInput(result.search.query);
-			this.clearSuggestions();
-			this.refreshSuggestions();
-			this.focusSearchInput();
-			return;
-		}
-		if (result.mode === "git" && result.kind === "commit" && action === "primary") {
-			this.session.enterPage(
-				{ kind: "git-commit", commit: result },
-				{ ...this.currentResultView(), id: result.id },
-			);
-			this.panelInput("");
-			this.refreshSuggestions();
-			this.focusSearchInput();
-			return;
-		}
-		if (isBookmarkGroupResult(result) && action === "primary") {
-			this.enterBookmarkGroup(result);
-			return;
-		}
+		if (this.surface.handleInPalette(result, action)) return;
 		await executePaletteResult(this.plugin, result, action, {
 			closeWhenDone: closePalette,
 			search: { mode: this.session.current.mode, query: this.session.current.query },
@@ -545,32 +396,6 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 				this.emptyStateText = message;
 			},
 		});
-	}
-
-	/** ツリービューのグループの中へ、同じパレットのまま入る。 */
-	private enterBookmarkGroup(result: BookmarkGroupResult): void {
-		const page = bookmarkGroupPage(this.app, result);
-		if (!page) {
-			this.emptyStateText = t("bookmark.groupGone");
-			return;
-		}
-		this.session.enterPage(page, { ...this.currentResultView(), id: result.id });
-		this.panelInput("");
-		this.refreshSuggestions();
-		this.focusSearchInput();
-	}
-
-	private applySearchHistory(result: Extract<PaletteResult, { mode: "search-history" }>): void {
-		this.homeView = undefined;
-		this.historyControls?.close();
-		// 履歴はプレフィックス付きの形で保存する。Home がそれをモードに戻す。
-		this.session.returnToHome();
-		this.session.setIgnoredScope(Boolean(result.includeIgnored));
-		this.ignoredToggle?.set(Boolean(result.includeIgnored));
-		this.inputEl.value = this.plugin.formatSearchHistoryInput(result);
-		this.refreshSuggestions();
-		this.inputEl.focus({ preventScroll: true });
-		this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
 	}
 
 	/** 選んだ結果を、それぞれ新しいタブで開く。パレットを閉じてフォーカスを移すのは、最後の1件だけ。 */
@@ -600,7 +425,7 @@ export class PaletteModal extends SelectionModal<PaletteResult> {
 	protected override async onSuggestionPreview(result: PaletteResult): Promise<void> {
 		// Why: グループにはプレビューする中身がないので、右矢印で中へ入る。
 		if (isBookmarkGroupResult(result)) {
-			this.enterBookmarkGroup(result);
+			this.surface.enterBookmarkGroup(result);
 			return;
 		}
 		if (!canPreviewResult(result)) return;
