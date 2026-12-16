@@ -255,6 +255,51 @@ export function propertyTargetPaths(result: PropertyResult): readonly string[] {
 	return result.sourcePaths ?? [result.sourcePath];
 }
 
+/** 値のページで編集できる種類。チェックボックスはページを開かず、その場で切り替える。 */
+export type PropertyValueKind = Extract<
+	PropertyKind,
+	"tags" | "list" | "text" | "number" | "date" | "datetime"
+>;
+
+/** 新しいキーを始めるときに選べる種類。 */
+export type NewPropertyKind = Exclude<PropertyValueKind, "tags"> | "checkbox";
+
+/** プロパティのモードの中で、1つのキーを編集するために入るページ。 */
+export type PropertyPage =
+	/** キーの値を選ぶ。`targetPaths` のノートすべてに書き込む。 */
+	| {
+			kind: "property-value";
+			key: string;
+			valueKind: PropertyValueKind;
+			targetPaths: readonly string[];
+	  }
+	/** ノートがまだ持たないキーの、種類を選ぶ。 */
+	| { kind: "property-new"; key: string; targetPaths: readonly string[] };
+
+/** 値のページの行を Enter で選んだときの書き込み。 */
+export type PropertyValueEdit =
+	/** タグとリストの値を、まだ持たない対象に付ける。 */
+	| { type: "add"; value: string }
+	/** タグとリストの値を、すべての対象から外す。 */
+	| { type: "remove"; value: string }
+	/** 1つの値を書き込む。 */
+	| { type: "set"; value: string | number }
+	/** 新しいキーの種類を選び、その値のページへ進む。 */
+	| { type: "start"; kind: NewPropertyKind };
+
+/** プロパティのページの1行。`edit` のない行は、入力の誤りを説明するだけで選べない。 */
+export interface PropertyValueResult extends BaseResult {
+	mode: "property";
+	kind: "value";
+	key: string;
+	edit?: PropertyValueEdit;
+}
+
+/** プロパティのキーの一覧の行かどうか。値のページの行は含まない。 */
+export function isPropertyKeyResult(result: PaletteResult): result is PropertyResult {
+	return result.mode === "property" && result.kind !== "value";
+}
+
 export const AUDIT_KINDS = [
 	"orphaned-files",
 	"broken-links",
@@ -319,6 +364,7 @@ export type PaletteResult =
 	| PluginResult
 	| SnippetResult
 	| PropertyResult
+	| PropertyValueResult
 	| TagResult
 	| AuditResult
 	| ModeEntryResult;

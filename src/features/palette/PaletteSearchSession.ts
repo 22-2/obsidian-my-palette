@@ -23,7 +23,12 @@ import {
 	paletteModeAlias,
 	parseDirectModeEntry,
 } from "src/core/modes";
-import type { GitCommitResult, ModeEntryResult } from "src/core/results";
+import {
+	isPropertyKeyResult,
+	type GitCommitResult,
+	type ModeEntryResult,
+	type PropertyPage,
+} from "src/core/results";
 import type { PaletteProvider, PaletteSearchRequest } from "src/core/PaletteProvider";
 import { t } from "src/i18n";
 import { ICONS } from "src/core/icons";
@@ -75,22 +80,29 @@ export type PalettePage =
 	 * ブックマークのツリービューで入ったグループ。`path` は最上位からのインデックス、`titles` は表示用。
 	 * Why: 位置で辿れば同名のグループを区別できる。タイトルは入力欄の表示にだけ使う。
 	 */
-	| { kind: "bookmark-group"; path: readonly number[]; titles: readonly string[] };
+	| { kind: "bookmark-group"; path: readonly number[]; titles: readonly string[] }
+	| PropertyPage;
 
 /** いま開いているページ。モードの中でページに入っていなければ undefined。 */
 export function openPageOf(route: PaletteRoute): PalettePage | undefined {
 	return route.kind === "mode" ? route.page : undefined;
 }
 
+/** プロパティのキーを編集するページかどうか。 */
+export function isPropertyPage(page: PalettePage | undefined): page is PropertyPage {
+	return page?.kind === "property-value" || page?.kind === "property-new";
+}
+
 /** 開いているページから決まる、プロバイダーへの検索の条件。 */
 function pageSearchOptions(
 	page: PalettePage | undefined,
-): Pick<PaletteSearchRequest, "gitCommit" | "gitShowAll" | "bookmarkGroup"> {
+): Pick<PaletteSearchRequest, "gitCommit" | "gitShowAll" | "bookmarkGroup" | "propertyPage"> {
 	const gitPage = page?.kind === "git-commit" ? page : undefined;
 	return {
 		gitCommit: gitPage?.commit,
 		gitShowAll: gitPage?.showAll,
 		bookmarkGroup: page?.kind === "bookmark-group" ? page.path : undefined,
+		propertyPage: isPropertyPage(page) ? page : undefined,
 	};
 }
 
@@ -251,12 +263,12 @@ export class PaletteSearchSession {
 		this.state = { ...this.state, route: this.route };
 	}
 
-	/** 現在位置を保存し、同じモード内の次の一覧へ進む。 */
-	enterPage(page: PalettePage, view: PaletteNavigationFrame["view"]): void {
+	/** 現在位置を保存し、同じモード内の次の一覧へ進む。`input` は次の一覧の最初の入力。 */
+	enterPage(page: PalettePage, view: PaletteNavigationFrame["view"], input = ""): void {
 		if (this.route.kind !== "mode") return;
 		this.navigation.push({ route: this.route, input: this.state.input, view });
 		this.route = { ...this.route, page };
-		this.state = { ...this.state, input: "", route: this.route };
+		this.state = { ...this.state, input, route: this.route };
 	}
 
 	/** 一致したファイルとコミットの全ファイルを切り替える。 */
@@ -719,6 +731,20 @@ export function paletteRouteChrome(
 				},
 			};
 		}
+		if (isPropertyPage(state.route.page)) {
+			const { key } = state.route.page;
+			return {
+				placeholder:
+					state.route.page.kind === "property-new"
+						? t("property.placeholder.kind", { key })
+						: t("property.page.placeholder", { key }),
+				chip: {
+					icon: definition.icon,
+					label: `${alias ?? ""} › ${key}`,
+					title: key,
+				},
+			};
+		}
 		if (state.route.page?.kind === "bookmark-group") {
 			const { titles } = state.route.page;
 			return {
@@ -762,8 +788,7 @@ export function paletteSectionOf(
 	_state: Pick<PaletteSearchState, "route" | "hasModeEntries"> | undefined,
 	result: PaletteResult,
 ): string | undefined {
-	if (result.mode === "property") return result.section;
-	return undefined;
+	return isPropertyKeyResult(result) ? result.section : undefined;
 }
 
 /** 数字キーの 1〜9 が指す、表示順の行番号。 */

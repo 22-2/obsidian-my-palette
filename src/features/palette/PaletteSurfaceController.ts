@@ -5,11 +5,15 @@ import {
 	type BookmarkGroupResult,
 	type ModeEntryResult,
 	type PaletteResult,
+	type PropertyResult,
+	type PropertyValueResult,
 } from "src/core/results";
 import type { BookmarkView } from "src/core/bookmarkView";
 import type { SavedSearchState } from "src/core/savedSearches";
 import type MyPalettePlugin from "src/main";
 import {
+	isPropertyPage,
+	openPageOf,
 	paletteRouteChrome,
 	type PalettePage,
 	type PaletteRoute,
@@ -31,6 +35,11 @@ import {
 	createBookmarkViewChoice,
 	syncBookmarkViewChoice,
 } from "src/features/palette/bookmarkViewChoice";
+import {
+	applyPropertyPageEdit,
+	startPropertyEdit,
+	type PropertyEditStep,
+} from "src/features/properties/propertyPageEdit";
 import type { PaletteHistoryControls } from "src/ui/PaletteHistoryControls";
 import type { PaletteMenu } from "src/ui/paletteMenu";
 import type { MenuChoice, PanelChoice } from "src/ui/panelChoice";
@@ -197,10 +206,14 @@ export class PaletteSurfaceController {
 	}
 
 	/**
-	 * 結果のうち、パレットを離れずに扱うもの(履歴、モード、保存した検索、コミット、グループ)を処理する。
-	 * 処理したら true。false なら、外枠が結果を開く。
+	 * 結果のうち、パレットを離れずに扱うもの(履歴、モード、保存した検索、コミット、グループ、
+	 * プロパティ)を処理する。処理したら true。false なら、外枠が結果を開く。
 	 */
 	handleInPalette(result: PaletteResult, action: ActionKind): boolean {
+		if (result.mode === "property") {
+			if (action === "primary") void this.editProperty(result);
+			return true;
+		}
 		if (result.mode === "search-history") {
 			this.applySearchHistory(result);
 			return true;
@@ -245,10 +258,26 @@ export class PaletteSurfaceController {
 		this.enterPage(page, result.id);
 	}
 
-	private enterPage(page: PalettePage, id: string): void {
-		this.session.enterPage(page, { ...this.host.currentView(), id });
-		this.host.setInput("");
+	private enterPage(page: PalettePage, id: string, input = ""): void {
+		this.session.enterPage(page, { ...this.host.currentView(), id }, input);
+		this.host.setInput(input);
 		this.host.focusInput();
+	}
+
+	/**
+	 * プロパティのキーの行ではそのキーのページへ入り、ページの行では値を書き込んでページに残る。
+	 * Why: 編集のたびに別のモーダルを重ねず、Git のコミットと同じくパレットの中で行き来する。
+	 */
+	private async editProperty(result: PropertyResult | PropertyValueResult): Promise<void> {
+		let step: PropertyEditStep;
+		if (result.kind !== "value") step = await startPropertyEdit(this.plugin, result);
+		else {
+			const page = openPageOf(this.session.current.route);
+			if (!result.edit || !isPropertyPage(page)) return;
+			step = await applyPropertyPageEdit(this.plugin, page, result.edit);
+		}
+		if (step.type === "page") this.enterPage(step.page, result.id, step.input);
+		else if (step.type === "back") this.returnFromPage();
 	}
 
 	/** 開いているページから1つ前へ戻る。戻るページがなければ false。 */

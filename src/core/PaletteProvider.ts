@@ -5,6 +5,7 @@ import type {
 	PaletteResult,
 	GitCommitResult,
 	AuditKind,
+	PropertyPage,
 } from "src/core/results";
 import type { PaletteSort } from "src/core/paletteSorting";
 
@@ -25,6 +26,8 @@ export interface PaletteSearchRequest {
 	gitShowAll?: boolean;
 	/** ブックマークのツリービューで入ったグループ。最上位からのインデックスのパス。 */
 	bookmarkGroup?: readonly number[];
+	/** プロパティのモードで入った、1つのキーを編集するページ。 */
+	propertyPage?: PropertyPage;
 	/** 検索の側で並べ替えるモード(Everything)に渡す、利用者が選んだ並べ替え。 */
 	sorting?: PaletteSort;
 }

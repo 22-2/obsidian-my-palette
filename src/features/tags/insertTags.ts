@@ -48,7 +48,12 @@ function relatedNoteTags(app: App, files: readonly TFile[]): string[][] {
 	});
 }
 
-function buildChoices(app: App, files: readonly TFile[], recentTags: RecentTagSource): TagChoice[] {
+/** 対象のノートに付けられるタグの候補。最近使ったもの、関連するノートのもの、使用数の順に並ぶ。 */
+export function tagChoicesFor(
+	app: App,
+	files: readonly TFile[],
+	recentTags: Pick<RecentTagSource, "getIds">,
+): TagChoice[] {
 	const appliedCounts = frontmatterTagCounts(app, files);
 	return buildTagChoices({
 		allTags: app.metadataCache.getTags(),
@@ -85,7 +90,7 @@ export async function insertTags(
 
 	const changes = await new TagSelectionModal(
 		plugin,
-		buildChoices(app, targets, recentTags),
+		tagChoicesFor(app, targets, recentTags),
 		targetLabel(targets),
 		targets.length,
 		(tag) => removeTag(app, targets, tag),
@@ -96,7 +101,7 @@ export async function insertTags(
 }
 
 /** Writes tag changes per note, so one failing note does not block the rest. */
-async function applyTagChanges(
+export async function applyTagChanges(
 	app: App,
 	targets: readonly TFile[],
 	changes: MultiSelectChanges<string>,

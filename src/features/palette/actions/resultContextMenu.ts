@@ -20,7 +20,12 @@ import { addMergeMenuItem } from "src/features/palette/actions/mergeMenu";
 import { isTabResult, populateTabMenu } from "src/features/palette/actions/tabMenu";
 import type { ActionKind } from "src/features/palette/resultActions";
 import { getCopyablePaths, isCopyablePaletteResult } from "src/features/palette/resultPresentation";
-import { isBookmarkGroupResult, isGitFileResult, type PaletteResult } from "src/core/results";
+import {
+	isBookmarkGroupResult,
+	isGitFileResult,
+	isPropertyKeyResult,
+	type PaletteResult,
+} from "src/core/results";
 import {
 	getResultAbsolutePath,
 	isDesktopApp,
@@ -265,6 +270,8 @@ export function populatePaletteResultMenu({
 		return;
 	}
 	if (result.mode === "property") {
+		// 値のページの行は Enter で付け外しするだけなので、メニューに出す操作はない。
+		if (!isPropertyKeyResult(result)) return;
 		populatePropertyMenu(
 			menu,
 			plugin,

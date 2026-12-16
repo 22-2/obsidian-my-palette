@@ -53,23 +53,36 @@ async function openPropertiesForAll(obsidian: Parameters<typeof openPaletteWith>
 	return page;
 }
 
-test("a value typed in the list selector is added to every selected note", async ({ obsidian }) => {
+test("a value typed on the list page is added to every selected note, and the page stays", async ({
+	obsidian,
+}) => {
 	const page = await openPropertiesForAll(obsidian);
 	await page.locator(MODAL_INPUT).fill("topic");
 	await expect(page.locator(MODAL_ROW).first()).toContainText("2/3 件のノート");
 	await page.locator(MODAL_INPUT).press("Enter");
 
-	// Property value selector: "x" is on two of the three notes, "y" on one.
-	const selector = page.locator(".my-palette-suggest-modal").last();
-	await expect(selector).toContainText("2/3 件のノートにある");
-	await page.locator(MODAL_INPUT).last().fill("z");
-	await page.locator(MODAL_INPUT).last().press("Enter");
+	// The value page opens inside the same palette: "x" is on two of the three notes, "y" on one.
+	const palette = page.locator(".my-palette-suggest-modal");
+	await expect(palette).toHaveCount(1);
+	await expect(palette).toContainText("2/3 件のノートにある");
+	await page.locator(MODAL_INPUT).fill("z");
+	await page.locator(MODAL_INPUT).press("Enter");
 
 	for (const note of NOTES) {
 		await expect.poll(() => obsidian.read(note)).toContain("- z");
 	}
 	expect(await obsidian.read("Bulk A.md")).toContain("- x");
 	expect(await obsidian.read("Bulk B.md")).toContain("- y");
+	// The palette stays on the page, now showing "z" as on every note.
+	await expect(palette).toHaveCount(1);
+	await expect(page.locator(MODAL_ROW).first()).toContainText("z");
+	await expect(page.locator(`${MODAL_ROW} .my-palette-suggestion__label`).first()).toHaveText(
+		"z",
+	);
+
+	// Esc returns to the key list with the key search kept.
+	await page.locator(MODAL_INPUT).press("Escape");
+	await expect(page.locator(MODAL_INPUT)).toHaveValue("topic");
 });
 
 test("deleting a key needs confirmation and only touches the notes that have it", async ({

@@ -46,7 +46,6 @@ const SELECTOR_HISTORY_CATEGORIES: readonly SelectorHistoryCategory[] = [
 	"folder-move",
 	"bulk-rename",
 	"merge-target",
-	"property-value",
 ];
 
 function isSelectorHistoryCategory(value: unknown): value is SelectorHistoryCategory {
@@ -305,7 +304,6 @@ function historyCategoryMode(category: SearchHistoryCategory): PaletteModeId | u
 		case "folder-move":
 		case "bulk-rename":
 		case "merge-target":
-		case "property-value":
 			return undefined;
 	}
 }

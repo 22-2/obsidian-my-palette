@@ -19,7 +19,6 @@ const SCOPE_NAMES: Record<HotkeyScope, string> = {
 	"tag-insert-selector": t("hotkey.scope.tagInsert"),
 	"moc-insert-selector": t("hotkey.scope.mocInsert"),
 	"moc-remove-selector": t("hotkey.scope.mocRemove"),
-	"property-value-selector": t("hotkey.scope.propertyValue"),
 };
 
 /** 「場所」の欄に並ぶ順。その並びが、表の行の順にもなる。 */
@@ -29,7 +28,6 @@ const SCOPE_ORDER: readonly HotkeyScope[] = [
 	"tag-insert-selector",
 	"moc-insert-selector",
 	"moc-remove-selector",
-	"property-value-selector",
 ];
 
 function orderedScopes(scopes: readonly HotkeyScope[]): HotkeyScope[] {
@@ -75,7 +73,6 @@ const SCOPE_SHORT_NAMES: Record<HotkeyScope, string> = {
 	"tag-insert-selector": t("hotkey.short.tag"),
 	"moc-insert-selector": t("hotkey.short.moc"),
 	"moc-remove-selector": t("hotkey.short.mocRemove"),
-	"property-value-selector": t("hotkey.short.property"),
 };
 
 /** 場所の絞り込みが出す場所。「selector」は1つの場所ではなく、すべてのセレクターのグループ。 */

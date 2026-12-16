@@ -5,7 +5,6 @@ import type MyPalettePlugin from "src/main";
 import type { AuditResult, PaletteResult } from "src/core/results";
 import { runResultAction, type ActionKind } from "src/features/palette/resultActions";
 import { openInExternalEditor } from "src/platform/externalOpen";
-import { editPropertyResult } from "src/features/properties/propertyActions";
 import { executeCommandById } from "src/platform/obsidianInternals";
 import { t } from "src/i18n";
 import { resultReveal, revealInLeaf, type ResultSearch } from "src/features/palette/resultReveal";
@@ -43,7 +42,8 @@ export async function executePaletteResult(
 	if (
 		result.mode === "search-history" ||
 		result.mode === "mode-entry" ||
-		result.mode === "saved-search"
+		result.mode === "saved-search" ||
+		result.mode === "property"
 	)
 		return;
 	if (result.mode === "git") {
@@ -55,11 +55,6 @@ export async function executePaletteResult(
 				options.showError(error instanceof Error ? error.message : String(error));
 			}
 		}
-		return;
-	}
-	if (result.mode === "property") {
-		if (action !== "primary") return;
-		if ((await editPropertyResult(plugin, result)) === "close") finish(options);
 		return;
 	}
 	if (result.mode === "command") {

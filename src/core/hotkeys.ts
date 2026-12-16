@@ -16,14 +16,12 @@ export type HotkeyScope =
 	| "selector"
 	| "tag-insert-selector"
 	| "moc-insert-selector"
-	| "moc-remove-selector"
-	| "property-value-selector";
+	| "moc-remove-selector";
 
 const SCOPE_PARENT: Partial<Record<HotkeyScope, HotkeyScope>> = {
 	"tag-insert-selector": "selector",
 	"moc-insert-selector": "selector",
 	"moc-remove-selector": "selector",
-	"property-value-selector": "selector",
 };
 
 export const HOTKEY_ACTIONS = {
@@ -66,22 +64,12 @@ export const HOTKEY_ACTIONS = {
 	focusInput: {
 		name: t("hotkey.focusInput.name"),
 		description: t("hotkey.focusInput.description"),
-		scopes: [
-			"tag-insert-selector",
-			"moc-insert-selector",
-			"moc-remove-selector",
-			"property-value-selector",
-		],
+		scopes: ["tag-insert-selector", "moc-insert-selector", "moc-remove-selector"],
 	},
 	toggleSelection: {
 		name: t("hotkey.toggleSelection.name"),
 		description: t("hotkey.toggleSelection.description"),
-		scopes: [
-			"tag-insert-selector",
-			"moc-insert-selector",
-			"moc-remove-selector",
-			"property-value-selector",
-		],
+		scopes: ["tag-insert-selector", "moc-insert-selector", "moc-remove-selector"],
 	},
 } as const;
 

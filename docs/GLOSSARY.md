@@ -49,7 +49,6 @@ PaletteとSelectorの総称として新しい名詞は作らない。両方を�
 | MOC remove selector     | MOC Relatedsからリンクを削除する                                       | MOC selector                  | `moc-remove-selector`        |
 | Folder move selector    | ファイルを別のフォルダーへ移動する                                     | Folder picker(コメント)       | なし                         |
 | Rename selector         | 選んだファイルの名前を `置換前/置換後` で一括変更する                  | Bulk rename(UIの名前としては) | `bulk-rename`                |
-| Property value selector | 現在のノートのList型プロパティの値を付ける・外す・新しく足す           | 値のpicker                    | `property-value-selector`    |
 | Bookmark group selector | ブックマークを追加・移動する先のグループを選ぶ。新しいグループも作れる | —                             | なし                         |
 
 - MOC insert selectorでも、リンク済みのノートを右クリックメニューから削除できる。主な用途で名付けたものとして、この重なりは許容する。
@@ -126,7 +125,7 @@ PaletteとSelectorの総称として新しい名詞は作らない。両方を�
 - `sn`は`sc`と先頭が同じだが、エイリアスは`alias + Space`で照合するので共存できる。
 - Saved searchesの日本語名は「保存した検索」。検索条件を名前付きで保存し、My Paletteの元の検索モードで呼び出す。
 - Vault auditは保管庫の片付けに要るものを一覧にする。列が多いので、Open vault audit listはTable paletteで開く。種類と識別子は下の「Vault audit」の節。
-- Propertiesは現在のノートのプロパティを検索して編集する。Property value inputは、候補を選ぶSelectorではなく値を打つ入力欄なので、識別子`property-value-input`で範囲を分けず、ショートカットの範囲には入れない(Selectorの名前には`selector`を付けない)。
+- Propertiesは現在のノートのプロパティを検索して編集する。値の編集は別のSelectorを重ねず、Propertiesの中の値のページ(`PalettePage`の`property-value`、新しいキーの種類は`property-new`)で行うので、ショートカットの場所は Palette に含まれる。
 
 ### Vault audit
 
@@ -163,7 +162,7 @@ PaletteとSelectorの総称として新しい名詞は作らない。両方を�
 ### ショートカット表
 
 - ショートカットは、使える場所の組み合わせごとにまとめる。まとまりごとに見出しの行を置き、使える場所を短い名前のチップで並べる。各ショートカットは1つのまとまりにだけ出る。場所が増えてもチップが増えるだけで、列は増やさない。
-- チップの短い名前は、Paletteが「Palette」、Tag insert selectorが「Tag」、MOC insert selectorが「MOC +」、MOC remove selectorが「MOC −」、Property value selectorが「Property」。見出しのツールチップとアクセシブルネームには、正式名を並べた文言(例: 「Palette, Tag insert selector, MOC insert selector」)を使う。
+- チップの短い名前は、Paletteが「Palette」、Tag insert selectorが「Tag」、MOC insert selectorが「MOC +」、MOC remove selectorが「MOC −」。見出しのツールチップとアクセシブルネームには、正式名を並べた文言(例: 「Palette, Tag insert selector, MOC insert selector」)を使う。
 - PaletteとSelectorの両方で使えるものは、1つのチップに「All palettes and selectors」と書く(Folder move selectorには専用の場所がないため)。
 - Paletteはファイル検索などすべてのモードを含むので、モードごとの場所は作らない。
 - 絞り込みの入力欄の横に場所のドロップダウン(「All places」と各場所)を置く。場所を選ぶと、その場所で使えるショートカットだけを残し、選んだ場所のチップを強調する。「All palettes and selectors」のものはどの場所でも残る。
