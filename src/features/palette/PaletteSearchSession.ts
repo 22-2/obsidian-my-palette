@@ -24,7 +24,7 @@ import {
 	parseDirectModeEntry,
 } from "src/core/modes";
 import type { GitCommitResult, ModeEntryResult } from "src/core/results";
-import type { PaletteProvider } from "src/core/PaletteProvider";
+import type { PaletteProvider, PaletteSearchRequest } from "src/core/PaletteProvider";
 import { t } from "src/i18n";
 import { ICONS } from "src/core/icons";
 import {
@@ -76,6 +76,23 @@ export type PalettePage =
 	 * Why: 位置で辿れば同名のグループを区別できる。タイトルは入力欄の表示にだけ使う。
 	 */
 	| { kind: "bookmark-group"; path: readonly number[]; titles: readonly string[] };
+
+/** いま開いているページ。モードの中でページに入っていなければ undefined。 */
+export function openPageOf(route: PaletteRoute): PalettePage | undefined {
+	return route.kind === "mode" ? route.page : undefined;
+}
+
+/** 開いているページから決まる、プロバイダーへの検索の条件。 */
+function pageSearchOptions(
+	page: PalettePage | undefined,
+): Pick<PaletteSearchRequest, "gitCommit" | "gitShowAll" | "bookmarkGroup"> {
+	const gitPage = page?.kind === "git-commit" ? page : undefined;
+	return {
+		gitCommit: gitPage?.commit,
+		gitShowAll: gitPage?.showAll,
+		bookmarkGroup: page?.kind === "bookmark-group" ? page.path : undefined,
+	};
+}
 
 export interface PaletteNavigationFrame {
 	route: PaletteRoute;
@@ -451,18 +468,7 @@ export class PaletteSearchSession {
 						auditKind: this.savedAuditKind,
 						sourceFile: this.savedSources?.[0] ?? this.sourceFile,
 						sourceFiles: this.savedSources ?? this.sourceFiles,
-						gitCommit:
-							this.route.kind === "mode" && this.route.page?.kind === "git-commit"
-								? this.route.page.commit
-								: undefined,
-						gitShowAll:
-							this.route.kind === "mode" && this.route.page?.kind === "git-commit"
-								? this.route.page.showAll
-								: undefined,
-						bookmarkGroup:
-							this.route.kind === "mode" && this.route.page?.kind === "bookmark-group"
-								? this.route.page.path
-								: undefined,
+						...pageSearchOptions(openPageOf(this.route)),
 						sorting:
 							isPaletteSortableMode(parsed.mode) && isSearchSortedMode(parsed.mode)
 								? this.sortingByMode.get(parsed.mode)
@@ -527,7 +533,7 @@ export class PaletteSearchSession {
 		return {
 			query: parsed.query,
 			category:
-				this.route.kind === "mode" && this.route.page?.kind === "git-commit"
+				openPageOf(this.route)?.kind === "git-commit"
 					? "git-changes"
 					: getSearchHistoryCategory(parsed),
 			includeIgnored: this.includesIgnored(parsed),

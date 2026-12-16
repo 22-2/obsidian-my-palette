@@ -1,4 +1,4 @@
-import type { PaletteRoute } from "src/features/palette/PaletteSearchSession";
+import { openPageOf, type PaletteRoute } from "src/features/palette/PaletteSearchSession";
 import type { PanelSwitch, PanelSwitchOptions } from "src/ui/panelSwitch";
 import { t } from "src/i18n";
 
@@ -23,7 +23,7 @@ export function gitMatchToggleOptions(
 /** 一致したファイルのあるコミットを開いているときだけ出し、その表示の状態を示す。 */
 export function syncGitMatchToggle(toggle: PanelSwitch | undefined, route: PaletteRoute): void {
 	if (!toggle) return;
-	const page = route.kind === "mode" ? route.page : undefined;
+	const page = openPageOf(route);
 	const matched = page?.kind === "git-commit" && Boolean(page.commit.matchedPaths?.length);
 	toggle.setHidden(!matched);
 	if (page?.kind === "git-commit") toggle.set(page.showAll !== true);

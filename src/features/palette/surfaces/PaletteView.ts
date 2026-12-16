@@ -20,6 +20,7 @@ import {
 import {
 	PaletteSearchSession,
 	isFixedPaletteMode,
+	openPageOf,
 	palettePlaceholder,
 	palettePageFooter,
 	paletteSectionOf,
@@ -397,13 +398,13 @@ export class PaletteView extends ItemView {
 				previewContent: (result, cell, query) =>
 					this.contentPreview?.observe(result, cell, query),
 				// Why: Vault 監査は種類ごとに別のものを一覧にし、それぞれ列が異なる。
-				columnSet: () =>
-					this.session?.current.route.kind === "mode" &&
-					this.session.current.route.page?.kind === "git-commit"
-						? "git-files"
-						: this.session?.current.mode === "audit"
-							? this.session.auditKind
-							: "files",
+				columnSet: () => {
+					const session = this.session;
+					if (!session) return "files";
+					if (openPageOf(session.current.route)?.kind === "git-commit")
+						return "git-files";
+					return session.current.mode === "audit" ? session.auditKind : "files";
+				},
 				onChange: (tableState) => {
 					// 同じクエリでも、別のペインでは並び順の優先度が違うことがある。
 					// 表示の設定はファイルの全体設定ではなく、ペインのレイアウトに保存する。
