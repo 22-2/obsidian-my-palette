@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +14,16 @@ import {
 } from "./support.mts";
 
 test.use({ vaultOptions: pluginVaultOptions() });
+
+/** Flips the matched-files switch in the options menu, which stays open after the click. */
+async function flipMatchesOnly(page: Page, palette: Locator): Promise<void> {
+	await palette.locator(".my-palette-options-button").click();
+	await menuItems(page)
+		.filter({ hasText: t("git.files.showMatches") })
+		.click();
+	await page.keyboard.press("Escape");
+	await page.locator(".menu").waitFor({ state: "detached" });
+}
 
 test("finds text in a read-only Git version", async ({ obsidian }) => {
 	await obsidian.createNote("履歴.md", "過去の本文\n探したい文字\n");
@@ -113,16 +124,10 @@ test("filters commits by Git fields and combines file conditions", async ({ obsi
 	await entries.filter({ hasText: "追加 ノート" }).dblclick();
 	await expect(entries).toHaveCount(1);
 	await expect(entries.first()).toContainText("beta.md");
-	await palette.locator(".my-palette-options-button").click();
-	await menuItems(page)
-		.filter({ hasText: t("git.files.showAll") })
-		.click();
+	await flipMatchesOnly(page, palette);
 	await expect(entries).toHaveCount(2);
 	await expect(entries.filter({ hasText: "alpha.md" })).toBeVisible();
-	await palette.locator(".my-palette-options-button").click();
-	await menuItems(page)
-		.filter({ hasText: t("git.files.showMatches") })
-		.click();
+	await flipMatchesOnly(page, palette);
 	await expect(entries).toHaveCount(1);
 	await expect(entries.first()).toContainText("beta.md");
 	await input.press("Escape");
@@ -157,16 +162,10 @@ for (const surface of ["sidebar", "table"] as const) {
 		await entries.first().dblclick();
 		await expect(entries).toHaveCount(1);
 		await expect(entries.first()).toContainText("hit.md");
-		await palette.locator(".my-palette-options-button").click();
-		await menuItems(obsidian.page)
-			.filter({ hasText: t("git.files.showAll") })
-			.click();
+		await flipMatchesOnly(obsidian.page, palette);
 		await expect(entries).toHaveCount(2);
 		await expect(entries.filter({ hasText: "other.md" })).toBeVisible();
-		await palette.locator(".my-palette-options-button").click();
-		await menuItems(obsidian.page)
-			.filter({ hasText: t("git.files.showMatches") })
-			.click();
+		await flipMatchesOnly(obsidian.page, palette);
 		await expect(entries).toHaveCount(1);
 	});
 }
