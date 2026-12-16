@@ -19,6 +19,7 @@ import {
 } from "src/features/palette/executePaletteResult";
 import {
 	PaletteSearchSession,
+	isFixedPaletteMode,
 	palettePlaceholder,
 	palettePageFooter,
 	paletteSectionOf,
@@ -842,12 +843,9 @@ export class PaletteView extends ItemView {
 
 function normalizeState(state: PaletteViewState): NormalizedPaletteViewState {
 	const navigation = normalizeSavedNavigation(state.route, state.navigation);
+	// 保存された状態からは、ファイル以外の固定のモードだけを受け付ける。
 	const fixedMode =
-		state.fixedMode === "link" ||
-		state.fixedMode === "backlink" ||
-		state.fixedMode === "bookmark" ||
-		state.fixedMode === "smart" ||
-		state.fixedMode === "tab"
+		isFixedPaletteMode(state.fixedMode) && state.fixedMode !== "file"
 			? state.fixedMode
 			: undefined;
 	return {

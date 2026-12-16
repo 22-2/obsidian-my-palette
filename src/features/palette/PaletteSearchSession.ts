@@ -44,10 +44,21 @@ import {
 
 const HOME_MODE_IDS: readonly PaletteModeId[] = ["notes", "commands", "bookmarks", "tags"];
 
-export type FixedPaletteMode = Extract<
-	PaletteMode,
-	"file" | "link" | "backlink" | "bookmark" | "smart" | "tab"
->;
+/** パレットを開くときに、最初に入れるモード。 */
+export const FIXED_PALETTE_MODES = [
+	"file",
+	"link",
+	"backlink",
+	"bookmark",
+	"smart",
+	"tab",
+] as const satisfies readonly PaletteMode[];
+
+export type FixedPaletteMode = (typeof FIXED_PALETTE_MODES)[number];
+
+export function isFixedPaletteMode(value: unknown): value is FixedPaletteMode {
+	return (FIXED_PALETTE_MODES as readonly unknown[]).includes(value);
+}
 
 /**
  * 移動できるパレットの現在位置。Home は、ファイルの上にモードの一覧を出す(`modeEntries` が off でない限り)。
@@ -381,14 +392,7 @@ export class PaletteSearchSession {
 		if (this.sourceFile?.path === sourceFile?.path) return;
 		this.sourceFile = sourceFile;
 		if (this.savedSources) return;
-		if (
-			this.state.mode === "link" ||
-			this.state.mode === "backlink" ||
-			this.state.mode === "heading" ||
-			this.state.mode === "smart" ||
-			this.state.mode === "property"
-		)
-			void this.search(this.state.input);
+		if (usesSourceNote(this.state.mode)) void this.search(this.state.input);
 	}
 
 	/** プロバイダーの新しい検索を始め、古い入力の結果は捨てる。 */
