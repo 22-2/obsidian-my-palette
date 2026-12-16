@@ -1,5 +1,11 @@
 import { expect, test } from "./fixtures.mts";
-import { MODAL_INPUT, MODAL_ROW, openPaletteWith, pluginVaultOptions } from "./support.mts";
+import {
+	confirmPalette,
+	MODAL_INPUT,
+	MODAL_ROW,
+	openPaletteWith,
+	pluginVaultOptions,
+} from "./support.mts";
 
 test.use({ vaultOptions: pluginVaultOptions() });
 
@@ -41,49 +47,60 @@ async function openPropertiesForAll(obsidian: Parameters<typeof openPaletteWith>
 		.nth(2)
 		.click({ modifiers: ["Shift"] });
 	await page.locator(MODAL_ROW).nth(1).click({ button: "right" });
-	await expect(page.locator(".menu .menu-item").first()).toContainText("3 items selected");
-	await page.locator(".menu .menu-item").filter({ hasText: "Edit properties…" }).click();
-	await expect(page.locator(".my-palette-suggest-modal")).toContainText("Source: 3 notes");
+	await expect(page.locator(".menu .menu-item").first()).toContainText("3 件を選択中");
+	await page.locator(".menu .menu-item").filter({ hasText: "プロパティを編集…" }).click();
+	await expect(page.locator(".my-palette-suggest-modal")).toContainText("元: 3 件のノート");
 	return page;
 }
 
-test("a value typed in the list selector is added to every selected note", async ({ obsidian }) => {
+test("a value typed on the list page is added to every selected note, and the page stays", async ({
+	obsidian,
+}) => {
 	const page = await openPropertiesForAll(obsidian);
 	await page.locator(MODAL_INPUT).fill("topic");
-	await expect(page.locator(MODAL_ROW).first()).toContainText("2/3 notes");
+	await expect(page.locator(MODAL_ROW).first()).toContainText("2/3 件のノート");
 	await page.locator(MODAL_INPUT).press("Enter");
 
-	// Property value selector: "x" is on two of the three notes, "y" on one.
-	const selector = page.locator(".my-palette-suggest-modal").last();
-	await expect(selector).toContainText("On 2/3 notes");
-	await page.locator(MODAL_INPUT).last().fill("z");
-	await page.locator(MODAL_INPUT).last().press("Enter");
+	// The value page opens inside the same palette: "x" is on two of the three notes, "y" on one.
+	const palette = page.locator(".my-palette-suggest-modal");
+	await expect(palette).toHaveCount(1);
+	await expect(palette).toContainText("2/3 件のノートにある");
+	await page.locator(MODAL_INPUT).fill("z");
+	await page.locator(MODAL_INPUT).press("Enter");
 
 	for (const note of NOTES) {
 		await expect.poll(() => obsidian.read(note)).toContain("- z");
 	}
 	expect(await obsidian.read("Bulk A.md")).toContain("- x");
 	expect(await obsidian.read("Bulk B.md")).toContain("- y");
+	// The palette stays on the page, now showing "z" as on every note.
+	await expect(palette).toHaveCount(1);
+	await expect(page.locator(MODAL_ROW).first()).toContainText("z");
+	await expect(page.locator(`${MODAL_ROW} .my-palette-suggestion__label`).first()).toHaveText(
+		"z",
+	);
+
+	// Esc returns to the key list with the key search kept.
+	await page.locator(MODAL_INPUT).press("Escape");
+	await expect(page.locator(MODAL_INPUT)).toHaveValue("topic");
 });
 
-test("deleting a key needs a second press and only touches the notes that have it", async ({
+test("deleting a key needs confirmation and only touches the notes that have it", async ({
 	obsidian,
 }) => {
 	const page = await openPropertiesForAll(obsidian);
 	await page.locator(MODAL_INPUT).fill("topic");
 	await expect(page.locator(MODAL_ROW)).toHaveCount(1);
-	await expect(page.locator(MODAL_ROW).first()).toContainText("2/3 notes");
+	await expect(page.locator(MODAL_ROW).first()).toContainText("2/3 件のノート");
 	await page.locator(MODAL_ROW).first().click({ button: "right" });
 	const del = page
 		.locator(".menu .menu-item")
-		.filter({ hasText: "Delete property from 3 notes" });
+		.filter({ hasText: "3 件のノートからプロパティを削除" });
 	await del.click();
-	await expect(page.locator(".menu .menu-item.mod-cta")).toContainText(
-		"Click again to delete from 3 notes",
-	);
+	await expect(confirmPalette(page)).toBeVisible();
 	expect(await obsidian.read("Bulk A.md")).toContain("topic");
 
-	await page.locator(".menu .menu-item.mod-cta").click();
+	await page.keyboard.press("Control+Enter");
 	for (const note of NOTES.slice(0, 2)) {
 		await expect.poll(() => obsidian.read(note)).not.toContain("topic");
 	}

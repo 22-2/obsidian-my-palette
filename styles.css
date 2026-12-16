@@ -1,5 +1,177 @@
+.my-palette-git-version {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+}
+
+.my-palette-git-version-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.my-palette-git-message {
+	padding: var(--size-4-4);
+	color: var(--text-muted);
+}
+
+/*
+ * 版の本文の検索パネル（CodeMirror の検索）を、Obsidian 本体の検索バーに近い見た目にする。
+ * Why: 本体の検索バーの CSS は .markdown-source-view の下にしか当たらず、CodeMirror の既定の見た目
+ * （白い入力欄、灰色のボタン）のまま残るため。
+ */
+.my-palette-git-version .cm-panels .cm-panel.cm-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+}
+
+.my-palette-git-version .cm-search .cm-textfield {
+	flex: 1 1 12rem;
+	min-width: 8rem;
+	margin: 0;
+	padding: var(--size-4-1) var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+}
+
+.my-palette-git-version .cm-search .cm-button {
+	margin: 0;
+	padding: var(--size-4-1) var(--size-4-2);
+	border: none;
+	border-radius: var(--radius-s);
+	background-color: transparent;
+	background-image: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.my-palette-git-version .cm-search .cm-button:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.my-palette-git-version .cm-panels .cm-panel.cm-search label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+}
+
+.my-palette-git-version .cm-search input[type="checkbox"] {
+	margin: 0;
+	accent-color: var(--interactive-accent);
+}
+
+.my-palette-git-version .cm-panels .cm-panel.cm-search button[name="close"] {
+	padding: var(--size-4-1) var(--size-4-2);
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.my-palette-git-diff {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+}
+
+.my-palette-git-diff-labels {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.my-palette-git-diff-label {
+	padding: var(--size-4-1) var(--size-4-4);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.my-palette-git-diff-label + .my-palette-git-diff-label,
+.my-palette-git-diff .cm-mergeViewEditor + .cm-mergeViewEditor {
+	border-inline-start: 1px solid var(--background-modifier-border);
+}
+
+.my-palette-git-diff-body {
+	flex: 1;
+	min-height: 0;
+}
+
+.my-palette-git-diff .cm-mergeView {
+	height: 100%;
+	overflow-y: auto;
+}
+
+.my-palette-git-diff .cm-editor {
+	background: transparent;
+	font-size: var(--font-text-size);
+}
+
+.my-palette-git-diff .cm-content {
+	font-family: var(--font-text);
+	padding: var(--size-4-2) 0;
+	user-select: text;
+}
+
+.my-palette-git-diff .cm-merge-a .cm-changedLine {
+	background-color: color-mix(in srgb, var(--color-red) 14%, transparent);
+}
+
+.my-palette-git-diff .cm-merge-b .cm-changedLine {
+	background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
+}
+
+.my-palette-git-diff .cm-merge-a .cm-changedText {
+	background-color: color-mix(in srgb, var(--color-red) 36%, transparent);
+}
+
+.my-palette-git-diff .cm-merge-b .cm-changedText {
+	background-color: color-mix(in srgb, var(--color-green) 38%, transparent);
+}
+
+.my-palette-git-diff .cm-changedLineGutter {
+	width: 3px;
+}
+
+.my-palette-git-diff .cm-merge-a .cm-changedLineGutter {
+	background: var(--color-red);
+}
+
+.my-palette-git-diff .cm-merge-b .cm-changedLineGutter {
+	background: var(--color-green);
+}
+
+.my-palette-git-content {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 70vh;
+	overflow: auto;
+	user-select: text;
+}
+
 .my-palette-suggest-modal {
 	max-height: min(60vh, 480px);
+}
+
+/* 履歴は入力欄の下に重ねるため、短いパレットの外にも表示する。 */
+.my-palette-suggest-modal:has(.my-palette-history-suggest:not(.is-hidden)) {
+	overflow: visible;
 }
 
 /* Keep workspace geometry stable and allow the fade to reverse on early release. */
@@ -131,6 +303,43 @@
 	color: var(--text-faint);
 	font-size: var(--font-ui-small);
 	text-align: center;
+}
+
+/* 検索中の一覧の空の状態。スピナーは、すぐ終わる検索で点滅しないように 200ms 遅れて現れる。 */
+.suggestion-empty.my-palette-loading {
+	display: flex;
+	justify-content: center;
+	padding: 18px 10px;
+}
+
+.my-palette-spinner {
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--background-modifier-border);
+	border-top-color: var(--interactive-accent);
+	border-radius: 50%;
+	opacity: 0;
+	animation:
+		my-palette-spinner-spin 0.8s linear infinite,
+		my-palette-spinner-appear 0s linear 200ms forwards;
+}
+
+@keyframes my-palette-spinner-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes my-palette-spinner-appear {
+	to {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.my-palette-spinner {
+		animation: my-palette-spinner-appear 0s linear 200ms forwards;
+	}
 }
 
 /* A table can be wider than a sidebar. Keep scrolling inside the results so
@@ -273,6 +482,10 @@
 	margin-bottom: 10px;
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
+}
+
+.my-palette-sort-priorities__state[hidden] {
+	display: none;
 }
 
 .my-palette-sort-priorities__dual-list {
@@ -601,9 +814,18 @@
 	font-size: 0.82em;
 }
 
+/*
+ * Why: 複数選択の一覧では、マウスを乗せても選択は動かない。ホバーを選択と同じ色にすると、
+ * Ctrl+クリックで選択を外した行が、マウスが乗っている間は選択中に見えてしまう。
+ * そのため、ホバーは選択より薄い色にする。
+ */
 .my-palette-suggest-modal .suggestion-item:hover,
+.my-palette-panel .suggestion-item:hover {
+	background-color: var(--background-modifier-hover) !important;
+	color: var(--text-normal);
+}
+
 .my-palette-suggest-modal .suggestion-item.is-selected,
-.my-palette-panel .suggestion-item:hover,
 .my-palette-panel .suggestion-item.is-selected {
 	/* Why: the theme hover token is too subtle for a multi-selection preview. */
 	background-color: color-mix(
@@ -630,6 +852,16 @@
 	box-shadow: inset 2px 0 var(--interactive-accent);
 }
 
+/*
+ * Why: 複数選択の一覧では、カーソルと選択が別々になる。選択していない行でもカーソルの
+ * 位置がわかるよう、枠線で示す。
+ */
+.my-palette-panel [aria-multiselectable="true"] .suggestion-item.is-active {
+	box-shadow:
+		inset 2px 0 var(--interactive-accent),
+		inset 0 0 0 1px var(--interactive-accent);
+}
+
 .my-palette-panel--view .my-palette-suggestion__main {
 	flex-wrap: wrap;
 	align-content: center;
@@ -653,10 +885,8 @@
 	margin-top: 2px;
 }
 
-.my-palette-panel--view .my-palette-suggestion__badge {
+.my-palette-panel--view .my-palette-suggestion__meta {
 	max-width: 42%;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 
 .my-palette-panel--view .my-palette-suggestion__icon {
@@ -733,6 +963,28 @@
 	color: var(--text-normal);
 }
 
+.my-palette-status-bar__sort {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: min(40%, 12em);
+	color: inherit;
+	font: inherit;
+	overflow: hidden;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.my-palette-status-bar__sort:hover {
+	color: var(--text-normal);
+}
+
+.my-palette-status-bar__sort:focus-visible {
+	outline: 1px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
 .my-palette-status-bar__icon {
 	display: inline-block;
 	margin-right: 4px;
@@ -747,6 +999,10 @@
 .my-palette-status-bar__count {
 	margin-left: auto;
 	white-space: nowrap;
+}
+
+.suggestion-item[aria-disabled="true"] .my-palette-suggestion {
+	opacity: 0.45;
 }
 
 .my-palette-suggestion {
@@ -855,14 +1111,99 @@
 }
 
 .my-palette-suggestion__badge {
-	flex: 0 0 auto;
-	margin-left: auto;
-	padding: 1px 5px;
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--my-palette-meta-height);
+	min-width: 0;
+	padding: 0 6px;
+	overflow: hidden;
 	border-radius: 999px;
-	background: var(--background-secondary-alt);
+	/* 半透明の塗りにして、通常の行でも選択の背景の上でも同じように見えるようにする。 */
+	background: var(--background-modifier-hover);
 	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
+	font-size: var(--my-palette-meta-font-size);
+	line-height: 1;
+	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/*
+ * 行の右端の印(ピン・状態のバッジ・押すキー・数字キーの番号)。
+ * 種類ごとにばらばらだった大きさと書式を、高さと文字の大きさの共通の値にそろえる。
+ * 状態は塗りの丸いバッジ、押すキーは枠だけのキーの印、と見た目で役割を分ける。
+ */
+body {
+	--my-palette-meta-height: 16px;
+	--my-palette-meta-font-size: var(--font-ui-smaller);
+	--my-palette-meta-gap: 4px;
+	--my-palette-meta-radius: var(--radius-s);
+}
+
+.my-palette-suggestion__meta {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--my-palette-meta-gap);
+	min-width: 0;
+	margin-left: auto;
+}
+
+.my-palette-suggestion__pin {
+	display: inline-grid;
+	place-items: center;
+	color: var(--text-faint);
+}
+
+.my-palette-suggestion__pin svg {
+	width: 12px;
+	height: 12px;
+}
+
+.my-palette-keycap {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--my-palette-meta-height);
+	min-width: var(--my-palette-meta-height);
+	justify-content: center;
+	padding: 0 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--my-palette-meta-radius);
+	background: none;
+	color: var(--text-muted);
+	font-family: var(--font-monospace);
+	font-size: var(--my-palette-meta-font-size);
+	line-height: 1;
+	white-space: nowrap;
+}
+
+/* Git の変更の種類は、Git クライアントでおなじみの色で見分ける。 */
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="added"] {
+	--my-palette-git-tone: var(--color-green);
+}
+
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="modified"] {
+	--my-palette-git-tone: var(--color-yellow);
+}
+
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="deleted"] {
+	--my-palette-git-tone: var(--color-red);
+}
+
+:is(.my-palette-suggestion__badge, td[data-column="status"])[data-tone="renamed"] {
+	--my-palette-git-tone: var(--color-blue);
+}
+
+.my-palette-suggestion__badge[data-tone] {
+	background: color-mix(in srgb, var(--my-palette-git-tone) 18%, transparent);
+	color: var(--my-palette-git-tone);
+	font-family: var(--font-monospace);
+}
+
+td[data-column="status"][data-tone] {
+	color: var(--my-palette-git-tone);
+	font-family: var(--font-monospace);
 }
 
 /* Preserve each label's color when highlighting is disabled, including selected rows. */
@@ -968,7 +1309,7 @@
  * Swap the sub-columns only in the tag selector: the reason badge sits in the
  * column next to the tag and the note count is aligned to the right edge.
  */
-.my-palette-tag-select .my-palette-suggestion__badge {
+.my-palette-tag-select .my-palette-suggestion__meta {
 	order: 1;
 	margin-left: 0;
 }
@@ -976,6 +1317,12 @@
 .my-palette-tag-select .my-palette-suggestion__description {
 	order: 2;
 	text-align: right;
+}
+
+/* 確認パレットは、操作の影響の説明を省略せず、折り返して全文を見せる。 */
+.my-palette-confirm .my-palette-suggestion__label {
+	flex: 1 1 auto;
+	white-space: normal;
 }
 
 /* The check icon toggles its row on click, so it should look clickable. */
@@ -1038,17 +1385,51 @@
 	padding-left: 6px;
 }
 
+/*
+ * 数字キーで動かせる行の番号。9行すべてに枠を付けると右端が箱の列になって騒がしく、
+ * エイリアスのキーの印とも見分けにくいので、枠のない薄い数字にする。
+ * 幅を固定して、番号のない行とも右端の列と説明の位置をそろえる。
+ */
+.my-palette-panel .suggestion-item[data-digit]::after,
+.my-palette-panel [data-has-digits] .suggestion-item::after {
+	content: attr(data-digit);
+	display: inline-flex;
+	flex: none;
+	align-self: center;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: var(--my-palette-meta-height);
+	height: var(--my-palette-meta-height);
+	margin-left: var(--my-palette-meta-gap);
+	color: var(--text-faint);
+	font-family: var(--font-monospace);
+	font-size: var(--my-palette-meta-font-size);
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+
+.my-palette-panel [data-has-digits] .suggestion-item:not([data-digit])::after {
+	content: "";
+}
+
+.my-palette-panel .suggestion-item.is-active[data-digit]::after {
+	color: var(--text-muted);
+}
+
+/* 選択の背景の上では、既定の枠の色が背景に溶けるので、文字に近い色の枠にする。 */
+:is(.my-palette-suggest-modal, .my-palette-panel)
+	.suggestion-item:is(:hover, .is-selected)
+	.my-palette-keycap {
+	border-color: var(--text-faint);
+}
+
 /* Root Search groups mode entries and files under quiet headings. */
 .my-palette-section-heading {
 	padding: 8px 12px 3px;
 	color: var(--text-faint);
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-semibold);
-}
-
-/* Aliases read as keys to type, so they share the monospace font with the chip. */
-.my-palette-suggest-modal[data-route="root"] .my-palette-suggestion__badge {
-	font-family: var(--font-monospace);
 }
 
 /* The filter field above a long action menu, and what hides actions that do not match it. */
@@ -1066,6 +1447,11 @@
 	display: none;
 }
 
+/* While filtering, the submenu items are listed in the parent's list; this wrapper must not add a box of its own. */
+.my-palette-menu-flat {
+	display: contents;
+}
+
 .my-palette-menu-empty {
 	display: none;
 	padding: var(--size-4-2) var(--size-4-3);
@@ -1077,10 +1463,22 @@
 	display: block;
 }
 
-/* A confirmation that is also a warning reads as a destructive call to action, like a red button. */
-.menu-item.is-warning.mod-cta {
-	background-color: var(--text-error);
-	color: var(--text-on-accent);
+/* A label naming the options under it, quieter than the items so it never reads as a turned-off command. */
+.my-palette-menu-heading {
+	padding: var(--size-2-2) var(--size-4-2) var(--size-2-1);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+}
+
+/* Options show a small switch in both states, so one that is off still reads as an option. */
+.menu-item .my-palette-menu-switch {
+	--toggle-width: 28px;
+	--toggle-thumb-height: 12px;
+	--toggle-thumb-width: 12px;
+	flex-shrink: 0;
+	margin-inline-start: var(--size-4-3);
+	pointer-events: none;
 }
 
 /* The Shortcuts table is one list, so its own header and rows replace the usual name and description. */
@@ -1111,8 +1509,21 @@
 	min-width: 0;
 }
 
+/* The place dropdown sits beside the filter and drops below it when space runs out. */
+.my-palette-shortcuts__controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
 .my-palette-shortcuts__filter {
-	width: 100%;
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+
+.my-palette-shortcuts__place-filter {
+	flex: 0 1 auto;
+	max-width: 100%;
 }
 
 /* Keep very narrow settings windows scrollable without pushing the page sideways. */
@@ -1123,18 +1534,15 @@
 
 .my-palette-shortcuts__table {
 	width: 100%;
-	min-width: 32rem;
+	/* Places live in group headings, so only very narrow windows need the scroller. */
+	min-width: 18rem;
 	table-layout: fixed;
 	border-collapse: collapse;
 	font-size: var(--font-ui-small);
 }
 
 .my-palette-shortcuts__key-column {
-	width: 20%;
-}
-
-.my-palette-shortcuts__when-column {
-	width: 9%;
+	width: 30%;
 }
 
 .my-palette-shortcuts__reset-column {
@@ -1186,29 +1594,51 @@
 	box-shadow: 0 0 0 2px var(--interactive-accent);
 }
 
-/* Scope headings can wrap while their dots stay aligned in fixed columns. */
-.my-palette-shortcuts__table .my-palette-shortcuts__when {
-	padding-inline: 2px;
-	text-align: center;
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
+/*
+ * Each group starts with a heading row of the places its shortcuts work in. Space above and
+ * a stronger rule below make it read as a section break rather than one more shortcut. A
+ * background band is avoided because some themes paint settings in the same color.
+ */
+.my-palette-shortcuts__table .my-palette-shortcuts__group-heading {
+	padding: 18px 4px 6px;
+	border-bottom: 2px solid var(--text-faint);
 }
 
-.my-palette-shortcuts__table td.my-palette-shortcuts__when.is-everywhere {
-	color: var(--text-faint);
+.my-palette-shortcuts__places {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+/* Chips use the button surface and normal text so headings stand apart from the rows below. */
+.my-palette-shortcuts__place {
+	padding: 1px 8px;
+	border: 1px solid var(--background-modifier-border-hover);
+	border-radius: var(--radius-l);
+	background: var(--interactive-normal);
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+/* Everywhere is not one place, so it reads as a lighter outline. */
+.my-palette-shortcuts__place.is-everywhere {
+	border-style: dashed;
+	background: transparent;
+	color: var(--text-muted);
+}
+
+.my-palette-shortcuts__place.is-match {
+	border-color: var(--interactive-accent);
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
 }
 
 .my-palette-shortcuts__reset {
 	max-width: 100%;
 	padding-inline: 4px;
-}
-
-.my-palette-shortcuts__dot {
-	display: inline-block;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--interactive-accent);
 }
 
 .my-palette-shortcuts__error-row td {
@@ -1280,4 +1710,24 @@
 .my-palette-mode-note {
 	color: var(--text-faint);
 	font-size: var(--font-ui-smaller);
+}
+
+.my-palette-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.my-palette-suggestion__content-preview {
+	color: var(--text-muted);
+	font-size: var(--font-smaller);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }

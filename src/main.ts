@@ -1,41 +1,45 @@
+import type { SearchHistoryCategory, SearchHistoryEntry } from "src/core/searchHistoryTypes";
 import { Plugin, type WorkspaceLeaf } from "obsidian";
-import log, { LogLevels } from "consola";
-import { DEFAULT_SETTINGS, MyPaletteSettingTab } from "src/settings";
-import type { LeafOpenAction } from "src/workspace/openLeaf";
-import type { MyPaletteSettings } from "src/settings/model";
+import { MyPaletteSettingTab } from "src/settings/settingTab";
+import type { LeafOpenAction } from "src/platform/openLeaf";
+import { DEFAULT_SETTINGS, type MyPaletteSettings } from "src/core/settingsModel";
 import {
 	createPaletteProviders,
 	type PaletteProviderInstances,
 } from "src/app/createPaletteProviders";
 import { PaletteOpener } from "src/app/paletteOpener";
+import { registerCli } from "src/app/registerCli";
 import { registerPluginCommands } from "src/app/registerCommands";
 import { registerPluginEvents } from "src/app/registerEvents";
-import { openExternalMarkdown } from "src/workspace/external-markdown/openExternalMarkdown";
-import { EverythingHttpClient } from "src/search/everything/EverythingHttpClient";
+import { openExternalMarkdown } from "src/platform/openExternalMarkdown";
+import { EverythingClient } from "src/features/search/everything/EverythingClient";
+import { getResultFilePath, type PaletteResult, type SearchHistoryResult } from "src/core/results";
 import {
-	getResultFilePath,
-	type PaletteResult,
-	type SearchHistoryResult,
-} from "src/palette/results";
-import type { SearchHistoryCategory, SearchHistoryEntry } from "src/settings/model";
-import { formatSearchHistoryInput, SEARCH_HISTORY_MAX_ENTRIES } from "src/palette/searchHistory";
+	formatSearchHistoryInput,
+	SEARCH_HISTORY_MAX_ENTRIES,
+} from "src/features/palette/searchHistory";
 import {
 	loadPluginSettings,
 	savePluginSettings,
 	type LoadedPluginSettings,
 } from "src/settings/settingsStore";
-import { FileUsageHistory } from "src/search/file/fileUsageHistory";
-import { RecentCommandService } from "src/search/command/recentCommandService";
-import { SearchHistoryService } from "src/palette/searchHistoryService";
-import { RecentTagStore } from "src/tags/recentTagStore";
+import { FileUsageHistory } from "src/features/search/file/fileUsageHistory";
+import { RecentCommandService } from "src/features/search/command/recentCommandService";
+import { SearchHistoryService } from "src/features/palette/searchHistoryService";
+import { RecentTagStore } from "src/features/tags/recentTagStore";
 import { PaletteDisplaySettingsStore } from "src/settings/paletteDisplaySettingsStore";
 import { IntegrationAvailability } from "src/app/integrationAvailability";
-import { getVaultRootPath } from "src/ignored-notes/ignoredPaths";
-import type { SettingsPageName } from "src/settings/settingsNavigation";
+import { getVaultRootPath } from "src/features/ignored-notes/ignoredPaths";
+import { openPluginSettings } from "src/features/search/plugin/pluginSettings";
+import { openConfirmPalette, type ConfirmPaletteOptions } from "src/ui/confirmPalette";
 import "../styles.css";
-
-const logger = log.withTag("MyPalette");
-const debugLog = (message: string, detail?: unknown): void => logger.debug(message, detail);
+import { ICONS } from "src/core/icons";
+import { logger, setDebugLogging } from "src/core/logger";
+import { t } from "src/i18n";
+import { HomeItems } from "src/features/palette/homeItems";
+import { BookmarkPins } from "src/features/search/bookmark/bookmarkPins";
+import { SavedSearches } from "src/features/palette/SavedSearches";
+import { DATABASE_NAMES } from "src/platform/databaseNames";
 
 export default class MyPalettePlugin extends Plugin {
 	settings: MyPaletteSettings = DEFAULT_SETTINGS;
@@ -43,20 +47,19 @@ export default class MyPalettePlugin extends Plugin {
 		() => this.settings,
 		() => this.saveSettings(),
 	);
-	readonly everythingClient = new EverythingHttpClient(debugLog);
+	readonly everythingClient = new EverythingClient();
 	readonly integrationAvailability = new IntegrationAvailability(
 		() => this.settings,
 		async (settings, signal) => {
 			try {
-				if (!getVaultRootPath(this.app))
-					throw new Error("This vault adapter cannot resolve the Vault folder.");
+				if (!getVaultRootPath(this.app)) throw new Error(t("everything.noVaultFolder"));
 				await this.everythingClient.search(
 					"__my_palette_connection_test__",
 					settings,
 					signal,
 					1,
 				);
-				return { ok: true, message: "Everything connection succeeded." };
+				return { ok: true, message: t("everything.connectionOk") };
 			} catch (error) {
 				return {
 					ok: false,
@@ -75,40 +78,57 @@ export default class MyPalettePlugin extends Plugin {
 	tabProvider!: PaletteProviderInstances["tabProvider"];
 	pluginProvider!: PaletteProviderInstances["pluginProvider"];
 	snippetProvider!: PaletteProviderInstances["snippetProvider"];
+	auditProvider!: PaletteProviderInstances["auditProvider"];
 	providers!: PaletteProviderInstances["providers"];
 	private fileUsageHistory?: FileUsageHistory;
+	private commandUsageHistory?: FileUsageHistory;
 	private searchHistory?: SearchHistoryService;
 	private recentCommands?: RecentCommandService;
 	recentTagStore!: RecentTagStore;
+	homeItems!: HomeItems;
+	bookmarkPins!: BookmarkPins;
+	readonly savedSearches = new SavedSearches(this);
 	readonly paletteOpener = new PaletteOpener(this.app, this);
 
 	async onload(): Promise<void> {
 		const loadedSettings = await this.loadSettings();
 		this.initializeLogger();
 		const saveLegacyFallback = () => void this.saveSettings();
-		this.searchHistory = new SearchHistoryService(this.app, debugLog, saveLegacyFallback);
+		this.searchHistory = new SearchHistoryService(this.app, saveLegacyFallback);
 		await this.searchHistory.load(
 			loadedSettings.legacySearchHistoryEntries,
 			this.settings.searchHistory.daysToKeep,
 		);
-		this.recentCommands = new RecentCommandService(this.app, debugLog, saveLegacyFallback);
+		this.recentCommands = new RecentCommandService(this.app, saveLegacyFallback);
 		await this.recentCommands.load(loadedSettings.legacyRecentCommandIds);
 		if (loadedSettings.shouldSave) await this.saveSettings();
-		this.recentTagStore = new RecentTagStore(this.app, debugLog);
-		// Recent tags were never stored in data.json, so there is nothing to migrate.
+		this.recentTagStore = new RecentTagStore(this.app);
+		// 最近使ったタグは data.json に保存されたことがないので、移行するものはない。
 		await this.recentTagStore.load();
-		this.fileUsageHistory = new FileUsageHistory(this.app, debugLog);
+		this.fileUsageHistory = new FileUsageHistory(this.app);
 		await this.fileUsageHistory.load();
+		this.commandUsageHistory = new FileUsageHistory(this.app, DATABASE_NAMES.commandUsage);
+		await this.commandUsageHistory.load();
+		this.homeItems = new HomeItems(this.app);
+		await this.homeItems.load(this.app.workspace.getLastOpenFiles?.() ?? []);
+		this.bookmarkPins = new BookmarkPins(this.app);
+		await this.bookmarkPins.load();
 		registerPluginEvents(this);
 		const providers = createPaletteProviders(this.app, this.everythingClient, {
 			vaultExtensions: () => this.settings.everything.vaultExtensions,
 			fileSortPriorities: () => this.settings.file.sortPriorities,
 			excludedFolders: () => this.settings.file.excludedFolders,
 			demotedPriorFolders: () => this.settings.file.demotedPriorFolders,
+			foldKana: () => this.settings.file.foldKana,
+			openableFilesOnly: () => this.settings.file.openableFilesOnly,
 			recentCommandIds: () => this.recentCommands?.getIds() ?? [],
+			recentTagIds: () => this.recentTagStore?.getIds() ?? [],
 			everythingSettings: () => this.settings.everything,
+			settings: () => this.settings,
 			fileUsageHistory: this.fileUsageHistory,
-			log: debugLog,
+			commandUsageHistory: this.commandUsageHistory,
+			bookmarkPins: this.bookmarkPins,
+			savedSearches: this.savedSearches,
 		});
 		this.fileProvider = providers.fileProvider;
 		this.commandProvider = providers.commandProvider;
@@ -119,9 +139,11 @@ export default class MyPalettePlugin extends Plugin {
 		this.tabProvider = providers.tabProvider;
 		this.pluginProvider = providers.pluginProvider;
 		this.snippetProvider = providers.snippetProvider;
+		this.auditProvider = providers.auditProvider;
 		this.providers = providers.providers;
 		this.addSettingTab(new MyPaletteSettingTab(this));
 		registerPluginCommands(this);
+		registerCli(this);
 		void this.integrationAvailability.refresh();
 	}
 
@@ -133,7 +155,7 @@ export default class MyPalettePlugin extends Plugin {
 		targetLeaf?: WorkspaceLeaf,
 		reuseExisting = true,
 	): Promise<void> {
-		// Why: main-window new-tab actions intentionally bypass existing external tabs.
+		// Why: メインウィンドウで新しいタブを開く操作は、既存の外部のタブを意図的に迂回する。
 		await openExternalMarkdown(
 			this,
 			absolutePath,
@@ -151,15 +173,19 @@ export default class MyPalettePlugin extends Plugin {
 		this.integrationAvailability.dispose();
 		this.paletteDisplaySettings.dispose();
 		this.fileProvider?.dispose();
+		this.auditProvider?.dispose();
 		void this.searchHistory?.dispose();
 		void this.recentCommands?.dispose();
 		void this.recentTagStore?.dispose();
 		void this.fileUsageHistory?.dispose();
+		void this.commandUsageHistory?.dispose();
+		void this.homeItems?.dispose();
+		void this.bookmarkPins?.dispose();
 		logger.debug("Plugin unloaded");
 	}
 
 	initializeLogger(): void {
-		logger.level = this.settings.showLog ? LogLevels.debug : LogLevels.error;
+		setDebugLogging(this.settings.showLog);
 	}
 
 	async loadSettings(): Promise<LoadedPluginSettings> {
@@ -181,6 +207,7 @@ export default class MyPalettePlugin extends Plugin {
 
 	recordCommand(id: string): void {
 		this.recentCommands?.record(id);
+		this.commandUsageHistory?.record(id);
 	}
 
 	recordFileUsage(path: string): void {
@@ -202,8 +229,8 @@ export default class MyPalettePlugin extends Plugin {
 			id: `search-history:${entry.category}:${entry.input}`,
 			mode: "search-history",
 			primary: entry.input,
-			secondary: "Search history",
-			icon: "history",
+			secondary: t("history.label"),
+			icon: ICONS.history,
 			...entry,
 		}));
 	}
@@ -228,19 +255,16 @@ export default class MyPalettePlugin extends Plugin {
 		this.searchHistory?.clearCategories(categories);
 	}
 
-	openSettings(pageName?: SettingsPageName): void {
-		const setting = (
-			this.app as unknown as {
-				setting: {
-					open: () => void;
-					openTabById: (id: string) => void;
-					openPagePath: (id: string, path: string[]) => void;
-				};
-			}
-		).setting;
-		setting.open();
-		// Obsidian's declarative page paths use the page name when no explicit id is set.
-		if (pageName) setting.openPagePath(this.manifest.id, [pageName]);
-		else setting.openTabById(this.manifest.id);
+	openSettings(): void {
+		openPluginSettings(this.app, this.manifest.id);
+	}
+
+	/**
+	 * 元に戻せない操作の確認を開く。確認パレットは SelectionModal の上に作られ、SelectionModal は
+	 * 履歴のボタン(PaletteHistoryControls)を持つので、ui の部品が直接 import すると循環する。
+	 * ui の部品は、このプラグイン経由で開く。
+	 */
+	openConfirm(options: ConfirmPaletteOptions): void {
+		openConfirmPalette(this.app, options);
 	}
 }

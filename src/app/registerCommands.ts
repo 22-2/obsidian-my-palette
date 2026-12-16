@@ -1,86 +1,101 @@
+import type { PaletteModeId } from "src/core/results";
 import type MyPalettePlugin from "src/main";
-import { insertLinkToMocRelateds, removeLinkInMocRelateds } from "src/moc-relateds/mocRelateds";
-import { MoveFileModal } from "src/palette/MoveFileModal";
-import { BulkRenameModal } from "src/rename/BulkRenameModal";
-import type { FixedPaletteMode } from "src/palette/PaletteSearchSession";
-import { insertTags } from "src/tags/insertTags";
+import {
+	insertLinkToMocRelateds,
+	removeLinkInMocRelateds,
+} from "src/features/moc-relateds/mocRelateds";
+import { MoveFileModal } from "src/features/move/MoveFileModal";
+import { openRenameModal } from "src/features/rename/openRename";
+import { TagRenameModal } from "src/features/tags/TagRenameModal";
+import { MergeTargetModal } from "src/features/merge/MergeTargetModal";
+import type { FixedPaletteMode } from "src/features/palette/PaletteSearchSession";
+import { insertTags } from "src/features/tags/insertTags";
+import { t } from "src/i18n";
 
 /**
- * Command definitions are kept outside the Plugin class so lifecycle code and
- * command availability rules can evolve independently.
+ * コマンドの定義は Plugin クラスの外に置く。ライフサイクルの処理と、
+ * コマンドを使えるかどうかの判定を別々に変えられるようにするため。
  */
 export function registerPluginCommands(plugin: MyPalettePlugin): void {
-	// Why: Esc from a mode returns to Home, so every path that opens a mode
-	// lists the modes too.
-	const openWithHome = (input: string, fixedMode?: FixedPaletteMode) =>
-		plugin.paletteOpener.openPalette(input, fixedMode, { modeEntries: true });
+	// Why: モードから Esc を押すと Home に戻るため、モードを開くすべての経路で
+	// モードの一覧も表示する。
+	const openWithHome = (modeId: PaletteModeId, input: string, fixedMode?: FixedPaletteMode) =>
+		plugin.paletteOpener.openModePalette(modeId, input, fixedMode);
 	plugin.addCommand({
 		id: "open-home",
-		name: "Open home",
-		// Home starts empty and lists modes above files.
+		name: t("command.openHome"),
+		// Home は空の状態で始まり、ファイルの上にモードの一覧を出す。
 		callback: () => plugin.paletteOpener.openHomePalette(),
 	});
 	plugin.addCommand({
 		id: "open-note-list",
-		name: "Open note list",
-		// Notes is the built-in Obsidian file search; findPaletteMode("file")
-		// resolves to it because it is the first file mode in PALETTE_MODES.
-		callback: () => openWithHome("", "file"),
+		name: t("command.openNoteList"),
+		// Notes は Obsidian の標準ファイル検索。findPaletteMode("file") は
+		// PALETTE_MODES で最初のファイルモードなので、これに解決される。
+		callback: () => openWithHome("notes", "", "file"),
 	});
 	plugin.addCommand({
 		id: "open-run-list",
-		name: "Open run list",
-		callback: () => openWithHome(plugin.paletteOpener.commandPaletteInitialInput()),
+		name: t("command.openRunList"),
+		callback: () => openWithHome("commands", plugin.paletteOpener.commandPaletteInitialInput()),
 	});
 	plugin.addCommand({
 		id: "open-everything-list",
-		name: "Open Everything list",
-		callback: () => openWithHome(`${plugin.settings.modes.everything.alias} `),
+		name: t("command.openEverythingList"),
+		callback: () => openWithHome("everything", `${plugin.settings.modes.everything.alias} `),
 	});
 	plugin.addCommand({
 		id: "open-sidebar-palette",
-		name: "Open sidebar palette",
+		name: t("command.openSidebarPalette"),
 		callback: () => void plugin.paletteOpener.openPaletteView(),
 	});
-	// Why: table search has its own entry point rather than a presentation toggle
-	// in the existing palette. Additional panes remain available in each pane menu.
+	// Why: 表の検索は既存のパレットの表示切り替えではなく、専用の入口を持つ。
+	// 追加のペインは各ペインのメニューから引き続き開ける。
 	plugin.addCommand({
 		id: "open-table-palette",
-		name: "Open table palette",
+		name: t("command.openTablePalette"),
 		callback: () => void plugin.paletteOpener.openPaletteTableView(),
 	});
 	plugin.addCommand({
 		id: "open-outgoing-link-list",
-		name: "Open outgoing link list",
+		name: t("command.openOutgoingLinkList"),
 		checkCallback: (checking) => {
 			if (checking) return Boolean(plugin.app.workspace.getActiveFile());
-			openWithHome("", "link");
+			openWithHome("outlinks", "", "link");
 		},
 	});
 	plugin.addCommand({
 		id: "open-backlink-list",
-		name: "Open backlink list",
+		name: t("command.openBacklinkList"),
 		checkCallback: (checking) => {
 			if (checking) return Boolean(plugin.app.workspace.getActiveFile());
-			openWithHome("", "backlink");
+			openWithHome("backlinks", "", "backlink");
+		},
+	});
+	plugin.addCommand({
+		id: "open-heading-list",
+		name: t("command.openHeadingList"),
+		checkCallback: (checking) => {
+			if (checking) return Boolean(plugin.app.workspace.getActiveFile());
+			openWithHome("headings", `${plugin.settings.modes.headings.alias} `);
 		},
 	});
 	plugin.addCommand({
 		id: "open-bookmark-list",
-		name: "Open bookmark list",
-		callback: () => openWithHome("", "bookmark"),
+		name: t("command.openBookmarkList"),
+		callback: () => openWithHome("bookmarks", "", "bookmark"),
 	});
 	plugin.addCommand({
 		id: "open-smart-connections-list",
-		name: "Open Smart Connections list",
+		name: t("command.openSmartConnectionsList"),
 		checkCallback: (checking) => {
 			if (checking) return Boolean(plugin.app.workspace.getActiveFile());
-			openWithHome("", "smart");
+			openWithHome("smart", "", "smart");
 		},
 	});
 	plugin.addCommand({
 		id: "open-folder-move-selector",
-		name: "Open folder move selector",
+		name: t("command.openFolderMoveSelector"),
 		checkCallback: (checking) => {
 			const file = plugin.app.workspace.getActiveFile();
 			if (checking) return Boolean(file);
@@ -89,36 +104,60 @@ export function registerPluginCommands(plugin: MyPalettePlugin): void {
 	});
 	plugin.addCommand({
 		id: "open-rename-selector",
-		name: "Open rename selector",
+		name: t("command.openRenameSelector"),
 		checkCallback: (checking) => {
 			const file = plugin.app.workspace.getActiveFile();
 			if (checking) return Boolean(file);
-			if (file) new BulkRenameModal(plugin, [file]).open();
+			if (file) openRenameModal(plugin, [file]);
+		},
+	});
+	plugin.addCommand({
+		id: "open-tag-rename",
+		name: t("command.openTagRename"),
+		callback: () => new TagRenameModal(plugin.app).open(),
+	});
+	plugin.addCommand({
+		id: "open-merge-selector",
+		name: t("command.openMergeSelector"),
+		checkCallback: (checking) => {
+			const file = plugin.app.workspace.getActiveFile();
+			if (checking) return Boolean(file && file.extension === "md");
+			if (file && file.extension === "md") new MergeTargetModal(plugin, [file]).open();
 		},
 	});
 	plugin.addCommand({
 		id: "open-tab-list",
-		name: "Open tab list",
-		callback: () => openWithHome("", "tab"),
+		name: t("command.openTabList"),
+		callback: () => openWithHome("tabs", "", "tab"),
 	});
 	plugin.addCommand({
 		id: "open-plugin-list",
-		name: "Open plugin list",
-		callback: () => openWithHome(`${plugin.settings.modes.plugins.alias} `),
+		name: t("command.openPluginList"),
+		callback: () => openWithHome("plugins", `${plugin.settings.modes.plugins.alias} `),
 	});
 	plugin.addCommand({
 		id: "open-snippet-list",
-		name: "Open snippet list",
-		callback: () => openWithHome(`${plugin.settings.modes.snippets.alias} `),
+		name: t("command.openSnippetList"),
+		callback: () => openWithHome("snippets", `${plugin.settings.modes.snippets.alias} `),
+	});
+	plugin.addCommand({
+		id: "open-tag-list",
+		name: t("command.openTagList"),
+		callback: () => openWithHome("tags", `${plugin.settings.modes.tags.alias} `),
 	});
 	plugin.addCommand({
 		id: "open-property-list",
-		name: "Open property list",
-		callback: () => openWithHome(`${plugin.settings.modes.properties.alias} `),
+		name: t("command.openPropertyList"),
+		callback: () => openWithHome("properties", `${plugin.settings.modes.properties.alias} `),
+	});
+	plugin.addCommand({
+		id: "open-vault-audit-list",
+		name: t("command.openVaultAuditList"),
+		callback: () => void plugin.paletteOpener.openAuditTable(),
 	});
 	plugin.addCommand({
 		id: "open-tag-insert-selector",
-		name: "Open tag insert selector",
+		name: t("command.openTagInsertSelector"),
 		checkCallback: (checking) => {
 			const file = plugin.app.workspace.getActiveFile();
 			const canRun = file?.extension === "md";
@@ -128,7 +167,7 @@ export function registerPluginCommands(plugin: MyPalettePlugin): void {
 	});
 	plugin.addCommand({
 		id: "open-moc-insert-selector",
-		name: "Open MOC insert selector",
+		name: t("command.openMocInsertSelector"),
 		checkCallback: (checking) => {
 			const canRun = Boolean(plugin.app.workspace.getActiveFile());
 			if (checking) return canRun;
@@ -137,7 +176,7 @@ export function registerPluginCommands(plugin: MyPalettePlugin): void {
 	});
 	plugin.addCommand({
 		id: "open-moc-remove-selector",
-		name: "Open MOC remove selector",
+		name: t("command.openMocRemoveSelector"),
 		checkCallback: (checking) => {
 			const canRun = Boolean(plugin.app.workspace.getActiveFile());
 			if (checking) return canRun;

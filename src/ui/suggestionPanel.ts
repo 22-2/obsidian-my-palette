@@ -1,14 +1,21 @@
-import { Component, setIcon } from "obsidian";
+import { Component, setIcon, setTooltip } from "obsidian";
+import { handleBracketPairing } from "src/ui/bracketPairing";
 import { ExtendedSelection } from "src/ui/extendedSelection";
 import { InteractionModes } from "src/ui/interactionModes";
-import {
-	DEFAULT_HOTKEYS,
-	matchesHotkey,
-	type PaletteHotkey,
-	type PaletteHotkeys,
-} from "src/ui/hotkeys";
-import { markKeyboardMenuEvent } from "src/ui/menus";
+import { SuggestionPreview } from "src/ui/suggestionPreview";
+import { renderSuggestionResults } from "src/ui/suggestionResults";
+import { registerPreviewTransparency } from "src/ui/previewTransparency";
+import { DEFAULT_HOTKEYS, matchesHotkey, type PaletteHotkeys } from "src/core/hotkeys";
+import { SuggestionPointerActions } from "src/ui/suggestionPointerActions";
 import { PanelSwitch, type PanelSwitchOptions } from "src/ui/panelSwitch";
+import { ICONS } from "src/core/icons";
+import { t } from "src/i18n";
+
+/** 修飾キーのない数字キー 1〜9 を数字に変える。それ以外は undefined。 */
+function digitFromEvent(event: KeyboardEvent): number | undefined {
+	if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return undefined;
+	return /^[1-9]$/.test(event.key) ? Number(event.key) : undefined;
+}
 
 export interface SuggestionPanelProps<T> {
 	getHotkeys?: () => PaletteHotkeys;
@@ -17,37 +24,49 @@ export interface SuggestionPanelProps<T> {
 	footerText?: string;
 	limit?: number;
 	surface?: "modal" | "view";
-	/** Modal hosts include the backdrop; workspace views hide only their panel. */
+	/** モーダルのホストは背景ごと含める。ワークスペースのビューは自分のパネルだけを隠す。 */
 	previewContainerEl?: HTMLElement;
 	selectionMode?: "single" | "extended";
 	/**
-	 * Separate input and selection modes. Only selectors with single-key list
-	 * commands opt in; elsewhere the first row stays highlighted while typing so
-	 * Enter runs it at once and the first arrow moves past it.
+	 * 入力と選択のモードを分ける。1キーの一覧操作(チェックのスペース、戻る f)を持つセレクターだけが
+	 * 有効にする。それ以外では、入力中も先頭の行を強調したままにし、Enter ですぐ実行でき、
+	 * 最初の矢印で先頭を飛び越えられるようにする。
 	 */
 	interactionModes?: boolean;
 	onInput: (input: string) => void;
+	/** 真のあいだ、入力欄で角括弧を対にする。プロパティの条件を書けるノートの検索だけが使う。 */
+	pairsBrackets?: () => boolean;
 	renderSuggestion: (item: T, el: HTMLElement, query: string) => void;
 	onChoose: (item: T, event: MouseEvent | KeyboardEvent) => void | Promise<void>;
-	/** Navigation entries activate on a single click, even in an extended-selection list. */
+	/** ナビゲーションの項目は、拡張選択の一覧の中でも1回のクリックで有効になる。 */
 	activateOnClick?: (item: T) => boolean;
 	onResultFocus?: () => void;
 	onMiddleClick?: (item: T, event: MouseEvent) => void | Promise<void>;
-	/** Left press on an element marked `data-row-toggle` inside a row. */
+	/** 行の中で `data-row-toggle` を付けた要素を、左クリックしたとき。 */
 	onRowToggle?: (item: T, event: MouseEvent) => void;
-	/** Space in selection mode; without it Space toggles the extended selection. */
+	/** 選択モードのスペース。ない場合、スペースは拡張選択を切り替える。 */
 	onSelectionSpace?: (selectedItems: T[], event: KeyboardEvent) => void;
 	onContextMenu?: (item: T, event: MouseEvent, selectedItems: T[]) => void;
 	onEscape?: () => void;
-	/** The enter-mode key on the active row; returning true consumes the key (Home enters modes). */
+	/**
+	 * 数字キー 1〜9 で動かす行の並び。n 番目の要素が数字 n の行の番号。並びに含まれる行には数字を表示する。
+	 * 並びが空なら、数字は通常どおり入力される。
+	 */
+	digitRows?: (items: readonly T[]) => readonly number[];
+	/** 強調行でモードに入るキー。true を返すとキーを消費する(Home がモードに入る)。 */
 	onTab?: (item: T) => boolean;
-	/** Backspace in an empty input; returning true consumes the key. */
+	/**
+	 * プレビューのキーで選んだ行を見せる。ホストが対象外と判断した行は、何もせずに返す。
+	 * 入力欄のフォーカスは、終わったあとにパネルが戻す。
+	 */
+	onPreview?: (item: T) => Promise<void> | void;
+	/** 空の入力での Backspace。true を返すとキーを消費する。 */
 	onEmptyBackspace?: () => boolean;
-	/** Click on the mode chip shown left of the input. */
+	/** 入力欄の左に出るモードのチップのクリック。 */
 	onModeChipClick?: () => void;
-	/** Rows with a different section from the previous row get a heading above them. */
+	/** 前の行と違うセクションの行には、その上に見出しを付ける。 */
 	sectionOf?: (item: T) => string | undefined;
-	/** Left click on the footer's context text, such as the source note's name. */
+	/** フッターの文脈テキスト(元のノートの名前など)の左クリック。 */
 	onFooterTextClick?: (event: MouseEvent) => void;
 	onFooterTextContextMenu?: (event: MouseEvent) => void;
 	onReady?: () => void;
@@ -57,7 +76,9 @@ export interface SuggestionPanelResults<T> {
 	items: T[];
 	total?: number;
 	error?: string;
-	/** Parsed search text when a host strips mode prefixes before matching. */
+	/** 検索中。一覧が空のあいだは、エラーや「候補がありません」の代わりにスピナーを出す。 */
+	loading?: boolean;
+	/** ホストが一致の前にモードの接頭辞を取り除くとき、解析済みの検索語。 */
 	query?: string;
 }
 
@@ -73,6 +94,11 @@ export interface SuggestionPanelResultsLayout<T> {
 export interface SuggestionPanelView {
 	activeIndex: number;
 	scrollTop: number;
+	/**
+	 * 一覧の表示領域の上端から、選ばれた行の上端までの距離。並べ替えで行が動いても、
+	 * 同じ行を画面の同じ高さに戻すために使う。
+	 */
+	activeOffset?: number;
 }
 
 interface SuggestionChooser<T> {
@@ -81,23 +107,24 @@ interface SuggestionChooser<T> {
 }
 
 /**
- * Reusable input/list surface shared by the modal and workspace view shells.
- * It deliberately knows nothing about Obsidian's Modal or ItemView lifecycle;
- * the host owns where the surface lives and what a successful action means.
+ * モーダルとワークスペースのビューの外枠が共有する、入力と一覧の面。
+ * Obsidian の Modal や ItemView のライフサイクルは、意図的に知らない。面がどこに置かれるかと、
+ * 操作の成功が何を意味するかは、ホストが決める。
  */
 export class SuggestionPanel<T> extends Component {
 	readonly inputEl: HTMLInputElement;
 	readonly resultContainerEl: HTMLElement;
 	readonly statusBarEl: HTMLElement;
 	readonly statusTextEl: HTMLElement;
+	readonly sortStatusEl: HTMLSpanElement;
 	readonly resultCountEl: HTMLElement;
 	private readonly modeChipEl: HTMLElement;
 	readonly chooser: SuggestionChooser<T> = { values: [], selectedItem: -1 };
-	private pendingView?: SuggestionPanelView;
+	private pendingView?: { view: SuggestionPanelView; matches?: (item: T) => boolean };
 	limit: number;
 	selected: T | null = null;
 	query = "";
-	emptyStateText = "No suggestions";
+	emptyStateText = t("suggest.noSuggestions");
 
 	private readonly rootEl: HTMLElement;
 	private readonly previewContainerEl: HTMLElement;
@@ -105,12 +132,16 @@ export class SuggestionPanel<T> extends Component {
 	private readonly initialInput: string;
 	private readonly selectionMode: "single" | "extended";
 	private readonly extendedSelection = new ExtendedSelection();
-	private readonly leftClickRows = new WeakSet<Element>();
-	private readonly middleClickRows = new WeakSet<Element>();
-	private readonly rightClickRows = new WeakSet<Element>();
+	private readonly pointerActions: SuggestionPointerActions<T>;
+	private sortStatusClick?: (event: MouseEvent, anchor: HTMLElement) => void;
 	private resultsLayout?: SuggestionPanelResultsLayout<T>;
 	private readonly modes?: InteractionModes;
+	/** 結果の一覧にフォーカスがあるか。入力欄にフォーカスがあるあいだ、数字キーは入力に回す。 */
+	private listFocused = false;
+	/** 数字キーで動かせる行の番号。先頭から 9 行まで。 */
+	private digitRowIndexes: readonly number[] = [];
 	private readonly switches = new Map<string, PanelSwitch>();
+	private readonly preview: SuggestionPreview<T>;
 
 	constructor(rootEl: HTMLElement, props: SuggestionPanelProps<T>) {
 		super();
@@ -123,13 +154,13 @@ export class SuggestionPanel<T> extends Component {
 		this.rootEl.empty();
 		const surface = props.surface ?? "modal";
 		this.rootEl.addClass("my-palette-panel", `my-palette-panel--${surface}`);
-		// Obsidian's `prompt` class imposes modal sizing. The persistent view gets
-		// its own shell so a narrow sidebar cannot inherit those width constraints.
+		// Obsidian の `prompt` クラスはモーダルの大きさを強制する。常設のビューには独自の外枠を与え、
+		// 狭いサイドバーがその幅の制約を引き継がないようにする。
 		if (surface === "modal") this.rootEl.addClass("prompt");
 		const inputContainer = this.rootEl.createDiv("prompt-input-container");
 		if (surface === "view") {
 			const searchIcon = inputContainer.createSpan("my-palette-panel__search-icon");
-			setIcon(searchIcon, "search");
+			setIcon(searchIcon, ICONS.search);
 		}
 		this.modeChipEl = inputContainer.createDiv({
 			cls: "my-palette-mode-chip",
@@ -142,10 +173,16 @@ export class SuggestionPanel<T> extends Component {
 				spellcheck: "false",
 				enterkeyhint: "done",
 				type: "text",
-				placeholder: props.placeholder ?? "Search…",
+				placeholder: props.placeholder ?? t("modal.placeholderDefault"),
 			},
 		});
 		this.inputEl.value = this.initialInput;
+		this.preview = new SuggestionPreview(
+			this.inputEl,
+			() => this.hotkeys,
+			() => this.getSelectedItem(),
+			props.onPreview ? (item) => this.props.onPreview?.(item) : undefined,
+		);
 		const cta = inputContainer.createDiv("prompt-input-cta");
 		cta.setAttribute("aria-hidden", "true");
 		const clearButton = inputContainer.createDiv("search-input-clear-button");
@@ -154,6 +191,20 @@ export class SuggestionPanel<T> extends Component {
 		this.resultContainerEl.setAttribute("role", "listbox");
 		if (this.selectionMode === "extended")
 			this.resultContainerEl.setAttribute("aria-multiselectable", "true");
+		this.pointerActions = new SuggestionPointerActions({
+			component: this,
+			props: this.props,
+			selectionMode: this.selectionMode,
+			extendedSelection: this.extendedSelection,
+			chooser: this.chooser,
+			resultContainerEl: this.resultContainerEl,
+			focusResults: () => this.focusResults(),
+			restoreFocusFromListSpace: (event) => this.restoreFocusFromListSpace(event),
+			itemAtRow: (row) => this.itemAtRow(row),
+			setSelectedIndex: (index, scroll) => this.setSelectedIndex(index, scroll),
+			getSelectedItem: () => this.getSelectedItem(),
+			getSelectedItems: () => this.getSelectedItems(),
+		});
 		this.statusBarEl = this.rootEl.createDiv("my-palette-status-bar");
 		if (props.interactionModes)
 			this.modes = new InteractionModes(this.rootEl, this.inputEl, () => this.hotkeys);
@@ -161,30 +212,73 @@ export class SuggestionPanel<T> extends Component {
 			cls: "my-palette-status-bar__text",
 			text: props.footerText ?? "",
 		});
+		this.sortStatusEl = this.statusBarEl.createSpan({
+			cls: "my-palette-status-bar__sort",
+			attr: { role: "button", tabindex: "0", hidden: "", "aria-haspopup": "menu" },
+		});
 		this.resultCountEl = this.statusBarEl.createSpan("my-palette-status-bar__count");
 		this.updateResultCount(0);
 	}
 
 	onload(): void {
-		this.registerPreviewTransparency();
+		registerPreviewTransparency(
+			this,
+			this.rootEl,
+			this.previewContainerEl,
+			this.inputEl,
+			() => this.hotkeys,
+		);
 		const modes = this.modes;
 		if (modes) {
 			modes.set("input");
 			this.registerDomEvent(this.inputEl, "mousedown", () => modes.set("input"));
 		}
-		this.registerDomEvent(this.inputEl, "input", () => this.props.onInput(this.inputEl.value));
+		this.registerDomEvent(this.inputEl, "beforeinput", (event) => {
+			if (this.props.pairsBrackets?.()) handleBracketPairing(event, this.inputEl);
+		});
+		this.registerDomEvent(this.inputEl, "input", () => {
+			this.listFocused = false;
+			this.props.onInput(this.inputEl.value);
+		});
+		this.registerDomEvent(this.inputEl, "mousedown", () => (this.listFocused = false));
 		this.registerDomEvent(this.inputEl, "keydown", (event) => this.handleInputKeyDown(event));
+		this.registerDomEvent(this.sortStatusEl, "click", (event) => {
+			if (!this.sortStatusClick) return;
+			event.preventDefault();
+			event.stopPropagation();
+			this.sortStatusClick(event, this.sortStatusEl);
+		});
+		this.registerDomEvent(this.sortStatusEl, "keydown", (event) => {
+			if (event.isComposing) return;
+			if (event.key === " ") {
+				event.preventDefault();
+				event.stopPropagation();
+				return;
+			}
+			if (event.key !== "Enter") return;
+			event.preventDefault();
+			event.stopPropagation();
+			this.sortStatusEl.click();
+		});
+		this.registerDomEvent(this.sortStatusEl, "keyup", (event) => {
+			if (event.key !== " ") return;
+			event.preventDefault();
+			event.stopPropagation();
+			this.sortStatusEl.click();
+		});
 		this.registerDomEvent(this.modeChipEl, "click", (event) => {
 			event.preventDefault();
 			this.props.onModeChipClick?.();
 		});
-		this.registerPointerActions();
+		this.pointerActions.register();
 		this.registerFooterTextActions();
 		this.props.onReady?.();
 	}
 
 	onunload(): void {
 		this.switches.clear();
+		// 閉じた後に終わったプレビューは、入力欄へフォーカスを戻さない。
+		this.preview.unload();
 		this.previewContainerEl.removeClass("my-palette-preview-surface", "is-preview-hidden");
 	}
 
@@ -192,76 +286,62 @@ export class SuggestionPanel<T> extends Component {
 		return this.props.getHotkeys?.() ?? DEFAULT_HOTKEYS;
 	}
 
-	private registerPreviewTransparency(): void {
-		const container = this.previewContainerEl;
-		let held: PaletteHotkey | undefined;
-		container.addClass("my-palette-preview-surface");
-		const restore = (returnFocus = false) => {
-			// Other panels share this window: only the hidden panel restores focus.
-			if (!container.hasClass("is-preview-hidden")) return;
-			container.removeClass("is-preview-hidden");
-			held = undefined;
-			if (returnFocus && this.inputEl.isConnected)
-				this.inputEl.focus({ preventScroll: true });
-		};
-		this.registerDomEvent(
-			this.rootEl,
-			"keydown",
-			(event) => {
-				const hotkey = this.hotkeys.hidePreview;
-				if (!matchesHotkey(event, hotkey)) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				held = hotkey ?? undefined;
-				container.addClass("is-preview-hidden");
-			},
-			true,
-		);
-		const ownerWindow = this.rootEl.ownerDocument.defaultView;
-		if (!ownerWindow) return;
-		// Focus can leave the faded panel; release and app switching still restore it.
-		this.registerDomEvent(
-			ownerWindow,
-			"keyup",
-			(event) => {
-				if (!held) return;
-				const key = event.key === " " ? "Space" : event.key;
-				const modifier = key === "Control" ? "Ctrl" : key;
-				if (
-					key.toUpperCase() === held.key.toUpperCase() ||
-					held.modifiers.some((item) => item === modifier)
-				)
-					restore(true);
-			},
-			true,
-		);
-		this.registerDomEvent(ownerWindow, "blur", () => restore());
-	}
-
 	setResults(results: SuggestionPanelResults<T>): void {
+		// Why: 検索中の空の一覧は、開き直したビューを消費しない。最初の結果が届いてから適用する。
+		if (results.loading) {
+			this.renderResults(results);
+			return;
+		}
 		const view = this.pendingView;
 		this.pendingView = undefined;
 		this.renderResults(results);
-		if (view) this.applyView(view);
+		if (view) this.applyView(view.view, view.matches);
 	}
 
-	/** Applies a view to the next results, so a reopened palette lands on the same row and scroll. */
-	restoreView(view: SuggestionPanelView): void {
-		this.pendingView = view;
+	/** 次の結果にビューを適用する。開き直したパレットが、同じ行とスクロール位置に着地するように。 */
+	restoreView(view: SuggestionPanelView, matches?: (item: T) => boolean): void {
+		this.pendingView = { view, matches };
 	}
 
-	/** The selected row and scroll position, for a palette that may be reopened. */
+	/** 選ばれた行とスクロール位置。開き直されるかもしれないパレットのために。 */
 	get currentView(): SuggestionPanelView {
+		const activeIndex = this.chooser.selectedItem;
 		return {
-			activeIndex: this.chooser.selectedItem,
+			activeIndex,
 			scrollTop: this.resultContainerEl.scrollTop,
+			activeOffset: this.rowOffset(activeIndex),
 		};
 	}
 
-	private applyView({ activeIndex, scrollTop }: SuggestionPanelView): void {
+	private applyView(
+		{ activeIndex, scrollTop, activeOffset }: SuggestionPanelView,
+		matches?: (item: T) => boolean,
+	): void {
 		const count = this.chooser.values.length;
-		if (count > 0) this.setSelectedIndex(Math.min(Math.max(activeIndex, 0), count - 1), true);
+		const matchedIndex = matches ? this.chooser.values.findIndex(matches) : -1;
+		// 並べ替えで同じ行が別の位置へ動いたときは、行の位置ではなく行そのものを追う。
+		const moved = matchedIndex >= 0 && matchedIndex !== activeIndex;
+		if (matchedIndex >= 0) activeIndex = matchedIndex;
+		if (count > 0) {
+			const index = Math.min(Math.max(activeIndex, 0), count - 1);
+			this.extendedSelection.restore([index], index, count);
+			this.setSelectedIndex(index, true);
+		}
 		this.resultContainerEl.scrollTop = scrollTop;
+		if (!moved || activeOffset === undefined) return;
+		// 動いた行を、閉じる前と同じ画面の高さに置く。
+		const offset = this.rowOffset(activeIndex);
+		if (offset !== undefined) this.resultContainerEl.scrollTop += offset - activeOffset;
+	}
+
+	/** 一覧の表示領域の上端から、その行の上端までの距離。行が描かれていなければ undefined。 */
+	private rowOffset(index: number): number | undefined {
+		if (index < 0) return undefined;
+		const row = this.resultContainerEl.querySelector<HTMLElement>(
+			`.suggestion-item[data-index="${index}"]`,
+		);
+		if (!row) return undefined;
+		return row.getBoundingClientRect().top - this.resultContainerEl.getBoundingClientRect().top;
 	}
 
 	private renderResults({
@@ -269,56 +349,35 @@ export class SuggestionPanel<T> extends Component {
 		total = items.length,
 		error,
 		query,
+		loading = false,
 	}: SuggestionPanelResults<T>): void {
-		this.emptyStateText = error ?? "No suggestions";
-		// Hosts may parse prefixes; highlighting must use the same text as matching.
+		this.emptyStateText = error ?? t("suggest.noSuggestions");
+		// ホストは接頭辞を解析するかもしれない。強調表示は、一致に使うのと同じ文字列を使う必要がある。
 		this.query = query ?? this.inputEl.value;
 		this.chooser.values = items.slice(0, this.limit);
+		this.digitRowIndexes = this.props.digitRows?.(this.chooser.values).slice(0, 9) ?? [];
+		// 番号のない行も同じ幅を空け、右端の列と説明の位置を番号のある行とそろえる。
+		this.resultContainerEl.toggleAttribute("data-has-digits", this.digitRowIndexes.length > 0);
 		this.chooser.selectedItem = this.chooser.values.length ? 0 : -1;
 		this.extendedSelection.reset(this.chooser.values.length);
 		this.selected = this.chooser.values[0] ?? null;
 		this.updateResultCount(total);
-		this.resultContainerEl.empty();
-		if (this.resultsLayout) {
-			// The layout owns markup while this panel owns row indexes and selection.
-			// Both keyboard and pointer actions therefore use the displayed sort order.
-			this.resultsLayout.render(
-				this.resultContainerEl,
-				this.chooser.values,
-				this.query,
-				(row, index) => this.decorateRow(row, index),
-			);
-		}
-		if (!this.chooser.values.length) {
-			this.resultContainerEl.createDiv({
-				cls: "suggestion-empty",
-				text: this.emptyStateText,
-			});
-			return;
-		}
-		if (this.resultsLayout) return;
-		let section: string | undefined;
-		for (const [index, item] of this.chooser.values.entries()) {
-			const nextSection = this.props.sectionOf?.(item);
-			if (nextSection && nextSection !== section)
-				// Headings are not `.suggestion-item`, so row indexes and keyboard
-				// movement keep counting only selectable results.
-				this.resultContainerEl.createDiv({
-					cls: "my-palette-section-heading",
-					text: nextSection,
-					attr: { role: "presentation" },
-				});
-			section = nextSection;
-			const el = this.resultContainerEl.createDiv("suggestion-item");
-			this.decorateRow(el, index);
-			this.props.renderSuggestion(item, el, this.query);
-		}
+		renderSuggestionResults({
+			container: this.resultContainerEl,
+			items: this.chooser.values,
+			query: this.query,
+			emptyStateText: this.emptyStateText,
+			loading,
+			layout: this.resultsLayout,
+			sectionOf: (item) => this.props.sectionOf?.(item),
+			renderSuggestion: (item, el, query) => this.props.renderSuggestion(item, el, query),
+			decorateRow: (row, index) => this.decorateRow(row, index),
+		});
 	}
 
 	/**
-	 * Redraw the visible rows in place. Unlike setResults this keeps the cursor,
-	 * the extended selection and the scroll position, for hosts whose rows change
-	 * appearance (such as a check mark) without changing the list itself.
+	 * 見えている行をその場で描き直す。setResults と違い、カーソル、拡張選択、スクロール位置を保つ。
+	 * 一覧そのものは変えずに、チェックマークのように見た目だけが変わるホストのために。
 	 */
 	rerenderRows(): void {
 		if (this.resultsLayout) return;
@@ -340,23 +399,31 @@ export class SuggestionPanel<T> extends Component {
 			this.resultContainerEl.setAttribute("aria-multiselectable", "true");
 	}
 
+	/** 数字キーで動かせる行に、その数字を付ける。 */
+	private decorateDigit(row: HTMLElement, index: number): void {
+		const digit = this.digitRowIndexes.indexOf(index) + 1;
+		if (digit === 0) row.removeAttribute("data-digit");
+		else row.setAttribute("data-digit", String(digit));
+	}
+
 	private decorateRow(row: HTMLElement, index: number): void {
 		row.addClass("suggestion-item");
 		row.setAttribute("data-index", String(index));
+		this.decorateDigit(row, index);
 		row.setAttribute("role", this.resultsLayout ? "row" : "option");
 		row.setAttribute("aria-selected", String(index === 0));
 		if (index === 0) row.addClass("is-selected", "is-active");
 	}
 
 	setInput(input: string, selection: "all" | "end" | "none" = "none"): void {
-		// History and source controls replace the query for further editing.
+		// 履歴と元のノートの操作は、続きの編集のために検索語を置き換える。
 		this.modes?.set("input");
 		this.inputEl.value = input;
 		if (selection === "all") this.inputEl.select();
 		if (selection === "end") this.inputEl.setSelectionRange(input.length, input.length);
 	}
 
-	/** Show which mode the input searches; omit to return to Home. */
+	/** 入力がどのモードを検索しているかを示す。Home に戻るときは省略する。 */
 	setModeChip(chip?: { icon: string; label: string; title: string }): void {
 		this.modeChipEl.empty();
 		this.modeChipEl.toggleAttribute("hidden", !chip);
@@ -364,30 +431,30 @@ export class SuggestionPanel<T> extends Component {
 		if (!chip) return;
 		setIcon(this.modeChipEl.createSpan("my-palette-mode-chip__icon"), chip.icon);
 		this.modeChipEl.createSpan({ cls: "my-palette-mode-chip__label", text: chip.label });
-		this.modeChipEl.setAttribute("title", `${chip.title} (Esc to go back)`);
+		setTooltip(this.modeChipEl, t("panel.modeChip.title", { title: chip.title }));
 	}
 
 	focusSearchInput(): void {
+		this.listFocused = false;
 		this.modes?.set("input");
 		if (this.inputEl.isConnected) this.inputEl.focus({ preventScroll: true });
 	}
 
 	private focusResults(): void {
+		this.listFocused = true;
 		this.modes?.set("selection");
 		this.props.onResultFocus?.();
 	}
 
 	/**
-	 * Why: after focus left the input, a press on empty list space moved focus to
-	 * nothing, so the arrow keys (handled on the input) went unheard until a row
-	 * was clicked. Hand focus back to the input, in selection mode (when modes are
-	 * on) so typing stays blocked, without committing history the way a result
-	 * press does.
+	 * Why: 入力欄からフォーカスが離れた後に、一覧の余白を押すとフォーカスが何にも移るため、
+	 * 入力欄で処理される矢印キーが、行をクリックするまで届かなくなっていた。フォーカスを入力欄に戻す。
+	 * モードがあれば選択モードにして、入力は止めたまま、結果の押下のように履歴は記録しない。
 	 */
 	private restoreFocusFromListSpace(event: MouseEvent): void {
 		if (event.button !== 0) return;
 		const target = event.target as Node | null;
-		// Controls such as table header buttons keep their own focus behavior.
+		// 表のヘッダーのボタンなどは、それ自身のフォーカスの挙動を保つ。
 		if (
 			target?.instanceOf(Element) &&
 			target.closest("button, input, select, textarea, a, [tabindex]")
@@ -404,17 +471,31 @@ export class SuggestionPanel<T> extends Component {
 
 	updateFooterText(text: string, icon?: string): void {
 		this.statusTextEl.empty();
-		this.statusTextEl.setAttribute("title", text);
+		setTooltip(this.statusTextEl, text);
 		if (icon) setIcon(this.statusTextEl.createSpan("my-palette-status-bar__icon"), icon);
 		this.statusTextEl.appendText(text);
+	}
+
+	updateSortStatus(
+		status?: { label: string; title: string },
+		onClick?: (event: MouseEvent, anchor: HTMLElement) => void,
+	): void {
+		this.sortStatusEl.toggleAttribute("hidden", !status || !onClick);
+		this.sortStatusClick = status ? onClick : undefined;
+		this.sortStatusEl.setText(status?.label ?? "");
+		if (status) setTooltip(this.sortStatusEl, status.title);
+		else {
+			this.sortStatusEl.removeAttribute("aria-label");
+			this.sortStatusEl.removeAttribute("data-tooltip");
+		}
 	}
 
 	private registerFooterTextActions(): void {
 		const { onFooterTextClick, onFooterTextContextMenu } = this.props;
 		if (!onFooterTextClick && !onFooterTextContextMenu) return;
 		this.statusTextEl.addClass("is-interactive");
-		// Why: a press on the footer must not pull focus out of the input, which
-		// would silence the arrow keys exactly like pressing empty list space did.
+		// Why: フッターの押下で入力欄からフォーカスが離れると、一覧の余白を押したときと同じく、
+		// 矢印キーが届かなくなってしまうため。
 		this.registerDomEvent(this.statusTextEl, "mousedown", (event) => event.preventDefault());
 		if (onFooterTextClick)
 			this.registerDomEvent(this.statusTextEl, "click", (event) => onFooterTextClick(event));
@@ -426,19 +507,19 @@ export class SuggestionPanel<T> extends Component {
 	}
 
 	/**
-	 * Adds an option the options menu lists and flips. Add it again after each load; one with
-	 * the same id replaces the earlier switch.
+	 * オプションのメニューに並び、切り替えられる項目を追加する。読み込みのたびに追加し直す。同じ id の
+	 * 項目があれば、前のスイッチを置き換える。
 	 */
 	addSwitch(options: PanelSwitchOptions): PanelSwitch {
-		// Modal footers are hidden by default; a panel with switches keeps its footer, which
-		// holds the source text and the result count.
+		// モーダルのフッターは既定で隠れる。スイッチのあるパネルは、元のテキストと件数を入れた
+		// フッターを残す。
 		this.rootEl.addClass("has-status-bar");
 		const panelSwitch = new PanelSwitch(options);
 		this.switches.set(options.id, panelSwitch);
 		return panelSwitch;
 	}
 
-	/** The switches in the order they were added, for the options menu. */
+	/** オプションのメニューのために、追加された順のスイッチ。 */
 	get switchList(): PanelSwitch[] {
 		return [...this.switches.values()];
 	}
@@ -462,7 +543,7 @@ export class SuggestionPanel<T> extends Component {
 			.filter((item): item is T => item !== undefined);
 	}
 
-	/** Runs the key's mode command, if any; true when the key was consumed. */
+	/** キーのモードの操作があれば実行する。キーが消費されたら true。 */
 	private handleModeCommand(event: KeyboardEvent): boolean {
 		const command = this.modes?.command(event, this.chooser.selectedItem <= 0);
 		if (command === "to-input") {
@@ -474,8 +555,7 @@ export class SuggestionPanel<T> extends Component {
 		if (command === "enter-list") {
 			event.preventDefault();
 			event.stopPropagation();
-			// The first arrow transfers focus to row zero without skipping a result
-			// or extending a selection retained from the previous interaction.
+			// 最初の矢印は、結果を飛ばさず、前の操作から残っている選択も広げずに、行0へフォーカスを移す。
 			this.focusResults();
 			this.extendedSelection.reset(this.chooser.values.length);
 			this.setSelectedIndex(0, true);
@@ -483,7 +563,7 @@ export class SuggestionPanel<T> extends Component {
 		}
 		if (command !== "selection-space") return false;
 		const { onSelectionSpace } = this.props;
-		// Single selection has nothing to toggle; the read-only input drops the key.
+		// 単一の選択には切り替えるものがないので、読み取り専用の入力がそのキーを捨てる。
 		if (!onSelectionSpace && this.selectionMode !== "extended") return false;
 		event.preventDefault();
 		event.stopImmediatePropagation();
@@ -500,9 +580,29 @@ export class SuggestionPanel<T> extends Component {
 		return true;
 	}
 
+	/** 結果にフォーカスがあるときの数字キーで行を動かす。キーを消費したら true。 */
+	private handleDigitKey(event: KeyboardEvent): boolean {
+		const digit = digitFromEvent(event);
+		if (digit === undefined || !this.listFocused) return false;
+		const index = this.digitRowIndexes[digit - 1];
+		if (index === undefined) return false;
+		event.preventDefault();
+		event.stopPropagation();
+		this.focusResults();
+		if (this.selectionMode === "extended")
+			this.extendedSelection.select(index, this.chooser.values.length, {
+				toggle: false,
+				range: false,
+			});
+		this.setSelectedIndex(index, true);
+		return true;
+	}
+
 	private handleInputKeyDown(event: KeyboardEvent): void {
 		if (event.isComposing) return;
+		if (this.preview.handleKey(event)) return;
 		if (this.handleModeCommand(event)) return;
+		if (this.handleDigitKey(event)) return;
 		if (this.props.onContextMenu && matchesHotkey(event, this.hotkeys.contextMenu)) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -537,8 +637,8 @@ export class SuggestionPanel<T> extends Component {
 			event.preventDefault();
 			event.stopPropagation();
 			if (!this.chooser.values.length) return;
-			// Keyboard selection uses the result list while focus remains in the input.
-			// Record that interaction just as we do for a pointer press on a result.
+			// 入力欄にフォーカスが残っている間も、キーボードの選択は結果の一覧を使う。
+			// 結果のポインター操作と同じく、その操作を記録する。
 			this.focusResults();
 			const next = Math.max(
 				0,
@@ -566,250 +666,8 @@ export class SuggestionPanel<T> extends Component {
 		}
 	}
 
-	private registerPointerActions(): void {
-		// Component unload removes every listener, so each load must register them
-		// again when the same modal instance is reopened.
-		this.registerDomEvent(
-			this.resultContainerEl,
-			"pointermove",
-			(event) => {
-				if (this.selectionMode === "extended") return;
-				const row = this.suggestionRowAtEvent(event);
-				if (!row) return;
-				const index = Number(row.getAttribute("data-index"));
-				if (Number.isInteger(index)) this.setSelectedIndex(index, false);
-			},
-			true,
-		);
-		this.registerDomEvent(
-			this.resultContainerEl,
-			"mousedown",
-			(event) => {
-				// Result clicks are the concrete browser event that moves the user's
-				// attention from typing to the result list.
-				// Modal list-space clicks historically commit the query too; views
-				// also contain table headers, so they commit only actual result rows.
-				const modal = this.props.surface !== "view";
-				if (modal) this.focusResults();
-				const row = this.suggestionRowAtEvent(event);
-				if (!row) {
-					this.restoreFocusFromListSpace(event);
-					return;
-				}
-				// Sorting headers share the result container, but only interacting
-				// with an actual result should commit the search to usage history.
-				if (!modal) this.focusResults();
-				const item = this.itemAtRow(row);
-				if (item === undefined) return;
-				// Why: keep the middle-click guard through click/auxclick, then reset
-				// it on the next press so one gesture cannot open the same note twice.
-				this.middleClickRows.delete(row);
-				const index = Number(row.getAttribute("data-index"));
-				if (event.button === 0 && this.isRowToggleEvent(event)) {
-					// Why: a toggle control acts at once on its own row; letting the press
-					// fall through would also change the highlighted selection.
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					this.leftClickRows.add(row);
-					this.props.onRowToggle?.(item, event);
-				} else if (
-					event.button === 0 &&
-					this.props.activateOnClick?.(item) &&
-					!event.ctrlKey &&
-					!event.metaKey &&
-					!event.shiftKey
-				) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					this.leftClickRows.add(row);
-					this.setSelectedIndex(index, false);
-					void this.props.onChoose(item, event);
-				} else if (event.button === 0 && this.selectionMode === "extended") {
-					// Why: the sidebar can lose its click to Obsidian after mousedown;
-					// select now and leave opening exclusively to double-click/Enter.
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					this.leftClickRows.add(row);
-					this.extendedSelection.select(index, this.chooser.values.length, {
-						toggle: event.ctrlKey || event.metaKey,
-						range: event.shiftKey,
-					});
-					this.setSelectedIndex(index, false);
-				} else if (event.button === 0 && this.props.surface === "view") {
-					// Sidebar clicks can be consumed by Obsidian after mousedown, so run
-					// the primary action here and let the later click only clear the guard.
-					// Single-choice modals retain normal click activation.
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					this.leftClickRows.add(row);
-					this.setSelectedIndex(index, false);
-					void this.props.onChoose(item, event);
-				} else if (event.button === 1 && this.props.onMiddleClick) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					this.handleMiddleClick(row, event);
-				} else if (event.button === 2 && this.props.onContextMenu) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					this.rightClickRows.add(row);
-					if (this.selectionMode === "extended")
-						this.extendedSelection.selectForContextMenu(
-							index,
-							this.chooser.values.length,
-						);
-					this.setSelectedIndex(index, false);
-				}
-			},
-			true,
-		);
-		this.registerDomEvent(
-			this.resultContainerEl,
-			"dblclick",
-			(event) => {
-				if (this.selectionMode !== "extended" || event.button !== 0) return;
-				// Two quick presses on a toggle already toggled twice; the dblclick that
-				// follows must not activate the row as well.
-				if (this.isRowToggleEvent(event)) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					return;
-				}
-				const row = this.suggestionRowAtEvent(event);
-				const item = row ? this.itemAtRow(row) : undefined;
-				if (!row || item === undefined) return;
-				if (this.props.activateOnClick?.(item)) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				this.setSelectedIndex(Number(row.getAttribute("data-index")), false);
-				void this.props.onChoose(item, event);
-			},
-			true,
-		);
-		this.registerDomEvent(
-			this.resultContainerEl,
-			"auxclick",
-			(event) => {
-				if (event.button !== 1 && event.button !== 2) return;
-				const row = this.suggestionRowAtEvent(event);
-				if (!row) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				// Why: an auxiliary right-click must never use the middle-click action,
-				// even when the host did not deliver its preceding mousedown.
-				if (event.button === 1) this.handleMiddleClick(row, event);
-			},
-			true,
-		);
-		this.registerDomEvent(
-			this.resultContainerEl,
-			"click",
-			(event) => {
-				// 中・右クリック後に発火する click/auxclick の取りこぼしが
-				// primary 扱いで onChoose へ落ちてアクティブタブを上書きするため、
-				// 左クリック以外はここで確実に消費する。
-				// なぜこう書かれたか: Electron/Win では中クリックで click が、
-				// 右クリックで click が飛ぶ環境があり、ガード漏れが上書きの原因だった。
-				if (event.button !== 0) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					// Why: some Electron hosts send click instead of auxclick for the
-					// middle button; share the guard with the normal mousedown route.
-					const row = this.suggestionRowAtEvent(event);
-					if (event.button === 1 && row) this.handleMiddleClick(row, event);
-					return;
-				}
-				const row = this.suggestionRowAtEvent(event);
-				if (!row) return;
-				if (this.middleClickRows.has(row)) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					return;
-				}
-				if (this.leftClickRows.delete(row)) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					return;
-				}
-				if (this.rightClickRows.delete(row)) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					return;
-				}
-				if (this.selectionMode === "extended") return;
-				const item = this.itemAtRow(row);
-				if (item === undefined) return;
-				this.setSelectedIndex(Number(row.getAttribute("data-index")), false);
-				void this.props.onChoose(item, event);
-			},
-			true,
-		);
-		this.registerDomEvent(
-			this.resultContainerEl,
-			"contextmenu",
-			(event) => {
-				if (!this.props.onContextMenu) return;
-				const row = this.suggestionRowAtEvent(event);
-				const item = row ? this.itemAtRow(row) : undefined;
-				if (!row || item === undefined) return;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				this.rightClickRows.add(row);
-				this.showRowContextMenu(Number(row.getAttribute("data-index")), item, event);
-			},
-			true,
-		);
-	}
-
-	private showRowContextMenu(index: number, item: T, event: MouseEvent): void {
-		if (this.selectionMode === "extended")
-			this.extendedSelection.selectForContextMenu(index, this.chooser.values.length);
-		this.setSelectedIndex(index, false);
-		this.props.onContextMenu?.(item, event, this.getSelectedItems());
-	}
-
-	private showActiveRowContextMenu(): void {
-		const index = this.chooser.selectedItem;
-		const item = this.getSelectedItem();
-		const row = this.resultContainerEl.querySelector<HTMLElement>(
-			`.suggestion-item[data-index="${index}"]`,
-		);
-		if (item === undefined || !row) return;
-		row.scrollIntoView({ block: "nearest" });
-		const rect = row.getBoundingClientRect();
-		// Why: menu hosts position menus from a mouse event, so the keyboard path
-		// anchors a synthetic one just below the active row, like a dropdown.
-		const event = markKeyboardMenuEvent(
-			new MouseEvent("contextmenu", {
-				clientX: rect.left,
-				clientY: rect.bottom,
-				view: row.win,
-			}),
-		);
-		this.showRowContextMenu(index, item, event);
-	}
-
-	private handleMiddleClick(row: Element, event: MouseEvent): void {
-		if (this.middleClickRows.has(row) || !this.props.onMiddleClick) return;
-		const item = this.itemAtRow(row);
-		if (item === undefined) return;
-		this.middleClickRows.add(row);
-		this.setSelectedIndex(Number(row.getAttribute("data-index")), false);
-		void this.props.onMiddleClick(item, event);
-	}
-
-	private isRowToggleEvent(event: Event): boolean {
-		if (!this.props.onRowToggle) return false;
-		const target = event.target as Node | null;
-		return Boolean(target?.instanceOf(Element) && target.closest("[data-row-toggle]"));
-	}
-
-	private suggestionRowAtEvent(event: Event): Element | undefined {
-		const target = event.target as Node | null;
-		// Why: restored popout panes create nodes in another window, whose Element
-		// constructor differs from the plugin's window. Obsidian checks across realms.
-		if (!target?.instanceOf(Element)) return undefined;
-		const row = target.closest(".suggestion-item");
-		return row && this.resultContainerEl.contains(row) ? row : undefined;
+	showActiveRowContextMenu(): void {
+		this.pointerActions.showActiveRowContextMenu();
 	}
 
 	private itemAtRow(row: Element): T | undefined {
@@ -817,14 +675,14 @@ export class SuggestionPanel<T> extends Component {
 		return Number.isInteger(index) && index >= 0 ? this.chooser.values[index] : undefined;
 	}
 
-	/** Index of the cursor row, or -1 when the list is empty. */
+	/** カーソルの行の番号。一覧が空なら -1。 */
 	get activeIndex(): number {
 		return this.chooser.selectedItem;
 	}
 
 	/**
-	 * Reinstates the selection and cursor after a rerender. Rows are given by index in
-	 * the new list because a rerender resets the selection to the first row.
+	 * 描き直しの後に、選択とカーソルを戻す。描き直すと選択が先頭の行に戻るので、行は新しい一覧の
+	 * 番号で与える。
 	 */
 	restoreSelection(indexes: readonly number[], activeIndex: number): void {
 		this.extendedSelection.restore(indexes, activeIndex, this.chooser.values.length);

@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.mts";
-import { MODAL_INPUT, openPaletteWith, PLUGIN_ID, pluginVaultOptions } from "./support.mts";
+import { MODAL_INPUT, openPaletteWith, PLUGIN_ID, pluginVaultOptions, t } from "./support.mts";
 
 test.use({ vaultOptions: pluginVaultOptions() });
 
@@ -7,22 +7,34 @@ test("the Shortcuts table records changes, rejects conflicts and restores defaul
 	obsidian,
 }, testInfo) => {
 	const page = obsidian.page;
-	const settingsPage = await obsidian.openSettings(PLUGIN_ID, { subPage: "Shortcuts" });
+	const settingsPage = await obsidian.openSettings(PLUGIN_ID, {
+		subPage: t("settings.shortcuts.name"),
+	});
 
 	const row = (name: string) =>
 		settingsPage.locator("tr.my-palette-shortcuts__row").filter({
 			has: settingsPage.getByText(name, { exact: true }),
 		});
-	const hidePreview = row("Hide palette or selector");
+	const hidePreview = row(t("hotkey.hidePreview.name"));
 	const key = hidePreview.locator(".my-palette-shortcuts__key");
-	// Everywhere reads as one cell; a narrower shortcut marks each place with a dot.
-	await expect(hidePreview).toContainText("All palettes and selectors");
-	await expect(hidePreview.locator(".my-palette-shortcuts__dot")).toHaveCount(0);
-	const preview = row("Preview selected result");
-	await expect(preview.locator(".my-palette-shortcuts__dot")).toHaveCount(4);
-	await expect(preview.getByRole("img", { name: "MOC remove selector" })).toBeVisible();
+	// Rows are grouped by the places they work in, and each heading names those places.
+	const groups = settingsPage.locator("tbody.my-palette-shortcuts__group");
+	const groupHeading = (name: string) =>
+		settingsPage.getByRole("rowheader", { name, exact: true });
+	await expect(groups).toHaveCount(4);
+	await expect(groupHeading(t("hotkey.scope.everywhere"))).toBeVisible();
+	await expect(
+		groupHeading(
+			[
+				t("hotkey.scope.palette"),
+				t("hotkey.scope.tagInsert"),
+				t("hotkey.scope.mocInsert"),
+			].join(", "),
+		),
+	).toContainText(t("hotkey.short.moc"));
+	const toggleSelection = row(t("hotkey.toggleSelection.name"));
 	await expect(key).toHaveText("Alt+H");
-	await expect(hidePreview.getByRole("button", { name: "Reset" })).toBeHidden();
+	await expect(hidePreview.getByRole("button", { name: t("hotkey.table.reset") })).toBeHidden();
 
 	const body = settingsPage.locator(".my-palette-shortcuts__body");
 	const scroller = settingsPage.locator(".my-palette-shortcuts__scroller");
@@ -44,7 +56,8 @@ test("the Shortcuts table records changes, rejects conflicts and restores defaul
 		expect(widths.content).toBeLessThanOrEqual(widths.width + 1);
 	};
 	// Test the content width independently of Obsidian's settings navigation sidebar.
-	for (const width of [570, 640]) {
+	// Places live in group headings, so even a narrow table fits without scrolling.
+	for (const width of [320, 570, 640]) {
 		await resizeTable(width);
 		await expectContained();
 		const widths = await scroller.evaluate((element) => ({
@@ -52,24 +65,27 @@ test("the Shortcuts table records changes, rejects conflicts and restores defaul
 			content: element.scrollWidth,
 		}));
 		expect(widths.content).toBeLessThanOrEqual(widths.width + 1);
+		await expect(toggleSelection.locator(".my-palette-shortcuts__key")).toBeInViewport();
 		await body.screenshot({ path: testInfo.outputPath(`shortcuts-${width}.png`) });
 	}
-	// At smaller widths, only the table scrolls, including its last scope and Reset column.
-	await resizeTable(320);
-	await expectContained();
-	await scroller.evaluate((element) => {
-		element.scrollLeft = element.scrollWidth;
-	});
-	await expect(preview.getByRole("img", { name: "MOC remove selector" })).toBeInViewport();
-	await body.screenshot({ path: testInfo.outputPath("shortcuts-narrow.png") });
 	await resizeTable(570);
-	await scroller.evaluate((element) => {
-		element.scrollLeft = 0;
-	});
+
+	// The place filter keeps the groups that work there, with shortcuts used everywhere.
+	const placeFilter = settingsPage.getByRole("combobox", { name: t("hotkey.table.placeLabel") });
+	await placeFilter.selectOption(t("hotkey.scope.mocRemove"));
+	await expect(groups.filter({ visible: true })).toHaveCount(2);
+	await expect(row(t("hotkey.preview.name"))).toBeHidden();
+	await expect(toggleSelection).toBeVisible();
+	await expect(settingsPage.locator(".my-palette-shortcuts__place.is-match")).toHaveText(
+		t("hotkey.short.mocRemove"),
+	);
+	await body.screenshot({ path: testInfo.outputPath("shortcuts-moc-remove.png") });
+	await placeFilter.selectOption(t("hotkey.table.allPlaces"));
+	await expect(groups.filter({ visible: true })).toHaveCount(4);
 
 	// Recording starts on click; Escape cancels and keeps the binding.
 	await key.click();
-	await expect(key).toHaveText("Press a shortcut…");
+	await expect(key).toHaveText(t("hotkey.table.recording"));
 	await expectContained();
 	await settingsPage.keyboard.press("Escape");
 	await expect(key).toHaveText("Alt+H");
@@ -79,14 +95,18 @@ test("the Shortcuts table records changes, rejects conflicts and restores defaul
 	await settingsPage.keyboard.press("Control+Alt+Shift+n");
 	await expect(key).toHaveText("Ctrl+Alt+Shift+N");
 	await expectContained();
-	await expect(hidePreview.getByRole("button", { name: "Reset" })).toBeInViewport();
+	await expect(
+		hidePreview.getByRole("button", { name: t("hotkey.table.reset") }),
+	).toBeInViewport();
 	await body.screenshot({ path: testInfo.outputPath("shortcuts-long-binding.png") });
-	await hidePreview.getByRole("button", { name: "Reset" }).click();
+	await hidePreview.getByRole("button", { name: t("hotkey.table.reset") }).click();
 	await expect(key).toHaveText("Alt+H");
 
 	await key.click();
 	await settingsPage.keyboard.press("Control+r");
-	await expect(hidePreview.locator("+ tr")).toContainText("Already assigned to Search history");
+	await expect(hidePreview.locator("+ tr")).toContainText(
+		t("hotkey.error.assigned", { name: t("hotkey.history.name") }),
+	);
 	await settingsPage.keyboard.press("Escape");
 	await expect(key).toHaveText("Alt+H");
 
@@ -99,18 +119,21 @@ test("the Shortcuts table records changes, rejects conflicts and restores defaul
 	// Backspace turns a shortcut off, and Reset brings the default back.
 	await key.click();
 	await settingsPage.keyboard.press("Backspace");
-	await expect(key).toHaveText("Disabled");
-	await hidePreview.getByRole("button", { name: "Reset" }).click();
+	await expect(key).toHaveText(t("hotkey.disabled"));
+	await hidePreview.getByRole("button", { name: t("hotkey.table.reset") }).click();
 	await expect(key).toHaveText("Alt+H");
-	await expect(hidePreview.getByRole("button", { name: "Reset" })).toBeHidden();
+	await expect(hidePreview.getByRole("button", { name: t("hotkey.table.reset") })).toBeHidden();
 
 	// The filter narrows the table by command, keybinding or place.
-	const filter = settingsPage.getByRole("searchbox", { name: "Filter shortcuts" });
-	await filter.fill("history");
+	const filter = settingsPage.getByRole("searchbox", { name: t("hotkey.table.filterLabel") });
+	const totalRows = await settingsPage.locator("tr.my-palette-shortcuts__row:visible").count();
+	await filter.fill(t("hotkey.history.name"));
 	await expect(settingsPage.locator("tr.my-palette-shortcuts__row:visible")).toHaveCount(1);
-	await expect(row("Search history")).toBeVisible();
+	await expect(row(t("hotkey.history.name"))).toBeVisible();
 	await filter.fill("");
-	await expect(settingsPage.locator("tr.my-palette-shortcuts__row:visible")).toHaveCount(8);
+	await expect(settingsPage.locator("tr.my-palette-shortcuts__row:visible")).toHaveCount(
+		totalRows,
+	);
 
 	// Only the changed binding is kept after a reload, and it works in the palette.
 	await key.click();

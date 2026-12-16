@@ -1,5 +1,7 @@
 import { setIcon } from "obsidian";
-import type { SearchHistoryResult } from "src/palette/results";
+import type { SearchHistoryResult } from "src/core/results";
+import { ICONS } from "src/core/icons";
+import { t } from "src/i18n";
 
 export class SearchHistorySuggest {
 	private readonly el: HTMLElement;
@@ -70,7 +72,7 @@ export class SearchHistorySuggest {
 		if (!results.length) {
 			this.el.createDiv({
 				cls: "my-palette-history-suggest__empty",
-				text: "No search history",
+				text: t("history.suggest.empty"),
 			});
 			return;
 		}
@@ -88,7 +90,7 @@ export class SearchHistorySuggest {
 				event.preventDefault();
 			});
 			const icon = item.createSpan("my-palette-history-suggest__icon");
-			setIcon(icon, "history");
+			setIcon(icon, ICONS.history);
 			item.createSpan({
 				cls: "my-palette-history-suggest__label",
 				text: result.primary,
@@ -109,6 +111,13 @@ export class SearchHistorySuggest {
 			const selected = index === this.selectedIndex;
 			item.toggleClass("is-selected", selected);
 			item.setAttr("aria-selected", String(selected));
+			if (selected) {
+				const top = item.offsetTop;
+				const bottom = top + item.offsetHeight;
+				if (top < this.el.scrollTop) this.el.scrollTop = top;
+				else if (bottom > this.el.scrollTop + this.el.clientHeight)
+					this.el.scrollTop = bottom - this.el.clientHeight;
+			}
 		}
 	}
 }

@@ -1,18 +1,24 @@
+import type { PaletteModeId } from "src/core/results";
 import type { App, WorkspaceLeaf } from "obsidian";
 import type MyPalettePlugin from "src/main";
-import { PaletteModal, type PaletteModalOptions } from "src/palette/PaletteModal";
-import { shouldRestore, type PaletteRestoreState } from "src/palette/restoreState";
-import { paletteModeAlias } from "src/palette/modes";
-import type { FixedPaletteMode } from "src/palette/PaletteSearchSession";
-import { PaletteView } from "src/palette/surfaces/PaletteView";
+import { PaletteModal, type PaletteModalOptions } from "src/features/palette/PaletteModal";
+import { shouldRestore, type PaletteRestoreState } from "src/features/palette/restoreState";
+import { paletteModeAlias } from "src/core/modes";
+import type {
+	FixedPaletteMode,
+	PaletteNavigationFrame,
+	PaletteRoute,
+} from "src/features/palette/PaletteSearchSession";
+import { PaletteView } from "src/features/palette/surfaces/PaletteView";
 import {
 	PALETTE_TABLE_VIEW_TYPE,
 	PALETTE_VIEW_TYPE,
 	type PaletteViewType,
-} from "src/palette/surfaces/paletteViewTypes";
-import type { PaletteTableState } from "src/palette/table/paletteTableModel";
+} from "src/features/palette/surfaces/paletteViewTypes";
+import type { PaletteTableState } from "src/features/palette/table/paletteTableModel";
 
 export interface NewPaletteViewOptions {
+	location?: "center" | "sidebar";
 	input?: string;
 	fixedMode?: FixedPaletteMode;
 	sourcePath?: string;
@@ -20,16 +26,18 @@ export interface NewPaletteViewOptions {
 	includeIgnored?: boolean;
 	tableState?: PaletteTableState;
 	viewType?: PaletteViewType;
+	route?: PaletteRoute;
+	navigation?: readonly PaletteNavigationFrame[];
 }
 
 /**
- * Opens the palette modal and persistent views. The modal palette keeps how it was
- * closed, so Open home can resume it within the Return to Home after time.
+ * パレットのモーダルと常駐ビューを開く。モーダルのパレットは閉じ方を覚えているので、
+ * 「ホームを開く」は Home に戻るまでの時間内なら前の状態から再開できる。
  */
 export class PaletteOpener {
 	private activeModal?: PaletteModal;
 	private lastClosed?: { closedAt: number; state: PaletteRestoreState };
-	/** Read for restore timing; tests replace it to move the clock. */
+	/** 復元の時間の判定に使う。テストでは差し替えて時計を進める。 */
 	now: () => number = () => Date.now();
 
 	constructor(
@@ -46,7 +54,7 @@ export class PaletteOpener {
 			this.activeModal.focusSearchInput();
 			return;
 		}
-		const existingInput = document.querySelector<HTMLInputElement>(
+		const existingInput = activeDocument.querySelector<HTMLInputElement>(
 			".my-palette-suggest-modal .prompt-input",
 		);
 		if (existingInput) {
@@ -63,8 +71,8 @@ export class PaletteOpener {
 	}
 
 	async openPaletteTableView(initialInput = "", fixedMode?: FixedPaletteMode): Promise<void> {
-		// Why: reuse a center table without overwriting its query. A new tab keeps
-		// the current note intact and avoids reopening a restored sidebar table.
+		// Why: 中央の表は、クエリを上書きせず再利用する。新しいタブにすると、
+		// 現在のノートをそのまま残し、復元されたサイドバーの表を開き直さずに済む。
 		const existing = this.app.workspace
 			.getLeavesOfType(PALETTE_TABLE_VIEW_TYPE)
 			.find((leaf) => leaf.getRoot() === this.app.workspace.rootSplit);
@@ -89,22 +97,27 @@ export class PaletteOpener {
 			includeIgnored = false,
 			tableState,
 			viewType = PALETTE_VIEW_TYPE,
+			location,
+			route,
+			navigation,
 		} = options;
-		// Why: duplicating a table needs a fresh center tab, while list palettes
-		// keep independent right-sidebar panes for simultaneous searches.
+		// Why: 表の複製には新しい中央のタブが要る。一覧のパレットは、同時に検索できるよう
+		// 右サイドバーのペインをそれぞれ独立に持つ。
 		const leaf =
-			viewType === PALETTE_TABLE_VIEW_TYPE
+			location === "center" || viewType === PALETTE_TABLE_VIEW_TYPE
 				? this.app.workspace.getLeaf("tab")
 				: this.app.workspace.getRightLeaf(false);
 		if (!leaf) return;
 		await leaf.setViewState({
 			type: viewType,
 			active: true,
-			// A duplicated palette starts with the same presentation, then persists
-			// its own sort state independently from the original pane.
+			// 複製したパレットは同じ表示で始まり、その後の並び順は元のペインとは
+			// 独立に保存する。
 			state: {
 				...this.viewState(input, fixedMode, sourcePath, sourcePinned),
 				includeIgnored,
+				route,
+				navigation,
 				...tableState,
 			},
 		});
@@ -121,13 +134,25 @@ export class PaletteOpener {
 		this.activeModal = undefined;
 	}
 
-	/** Open home: resumes the palette closed recently enough, otherwise starts at Home. */
+	/** ホームを開く: 最近閉じたパレットなら再開し、そうでなければ Home から始める。 */
 	openHomePalette(): void {
 		const state = this.restorableState();
 		this.openPalette(state?.input ?? "", undefined, { modeEntries: true, restore: state });
 	}
 
-	/** Called whenever a palette modal closes, so the next Open home can resume it. */
+	/** 同じモードを指定して開き直したとき、そのモードの直前の検索を再開する。 */
+	openModePalette(
+		modeId: PaletteModeId,
+		initialInput: string,
+		fixedMode?: FixedPaletteMode,
+	): void {
+		const last = this.restorableState();
+		const restore =
+			last?.route.kind === "mode" && last.route.modeId === modeId ? last : undefined;
+		this.openPalette(restore?.input ?? initialInput, fixedMode, { modeEntries: true, restore });
+	}
+
+	/** パレットのモーダルを閉じるたびに呼ぶ。次の「ホームを開く」で再開できるようにするため。 */
 	rememberClosedPalette(state: PaletteRestoreState): void {
 		this.lastClosed = { closedAt: this.now(), state };
 	}
@@ -139,7 +164,27 @@ export class PaletteOpener {
 		return restorable ? this.lastClosed.state : undefined;
 	}
 
-	/** The command list opens at its alias, with nothing typed after it. */
+	/**
+	 * Vault 監査は列が多いので、表のパレットで開く。すでにそれを表示している表は前面に出し、
+	 * ほかの表はそれぞれのクエリを保つ。
+	 */
+	async openAuditTable(): Promise<void> {
+		const input = `${paletteModeAlias("audit", this.plugin.settings.modes)} `;
+		const existing = this.app.workspace
+			.getLeavesOfType(PALETTE_TABLE_VIEW_TYPE)
+			.find((leaf) => {
+				const state = leaf.view instanceof PaletteView ? leaf.view.getState() : undefined;
+				return typeof state?.input === "string" && state.input.startsWith(input);
+			});
+		if (!existing) {
+			await this.openNewPaletteView({ input, viewType: PALETTE_TABLE_VIEW_TYPE });
+			return;
+		}
+		await this.app.workspace.revealLeaf(existing);
+		this.focusView(existing);
+	}
+
+	/** コマンド一覧は、そのエイリアスだけを入力した状態で開く。 */
 	commandPaletteInitialInput(): string {
 		return `${paletteModeAlias("commands", this.plugin.settings.modes)} `;
 	}
@@ -149,14 +194,14 @@ export class PaletteOpener {
 		initialInput: string,
 		fixedMode?: FixedPaletteMode,
 	): Promise<void> {
-		// Why: reuse only the requested view type, so opening a table cannot replace
-		// the regular palette's query or its independently persisted sidebar pane.
+		// Why: 要求されたビューの種類だけを再利用する。表を開いたときに、通常のパレットの
+		// クエリや、独立に保存されたサイドバーのペインを置き換えないようにするため。
 		const hasRightSidebarPalette = this.app.workspace
 			.getLeavesOfType(viewType)
 			.some((leaf) => leaf.getRoot() === this.app.workspace.rightSplit);
-		// Why: PaletteView.getState() is stored independently by Obsidian for each
-		// leaf. Passing the plugin-wide remembered input every time would overwrite
-		// that leaf's own query when the sidebar command is invoked again.
+		// Why: PaletteView.getState() は Obsidian がリーフごとに独立して保存する。
+		// プラグイン全体で覚えた入力を毎回渡すと、サイドバーのコマンドを再実行したときに
+		// そのリーフ自身のクエリを上書きしてしまうため。
 		const options = {
 			active: true,
 			reveal: true,
@@ -186,8 +231,8 @@ export class PaletteOpener {
 	}
 
 	private focusView(leaf: WorkspaceLeaf): void {
-		// Focus is explicit for command-created views; restored views must not steal
-		// focus from the editor merely because Obsidian reopened their ItemView.
+		// コマンドが作ったビューはフォーカスを明示的に移す。復元されたビューは、Obsidian が
+		// ItemView を開き直しただけでエディターからフォーカスを奪ってはいけない。
 		if (leaf.view instanceof PaletteView) leaf.view.focusSearchInput();
 	}
 }

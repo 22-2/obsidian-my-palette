@@ -1,9 +1,14 @@
+import type { SearchHistoryEntry } from "src/core/searchHistoryTypes";
 import type { App } from "obsidian";
 import { IntegrationAvailability } from "src/app/integrationAvailability";
-import { DEFAULT_SETTINGS, type SearchHistoryEntry } from "src/settings/model";
+import { DEFAULT_SETTINGS } from "src/core/settingsModel";
 import { PaletteDisplaySettingsStore } from "src/settings/paletteDisplaySettingsStore";
-import { getSearchHistorySuggestions, recordSearchHistory } from "src/palette/searchHistory";
+import {
+	getSearchHistorySuggestions,
+	recordSearchHistory,
+} from "src/features/palette/searchHistory";
 import type { SelectorControls } from "src/ui/selectorControls";
+import { t } from "src/i18n";
 
 /** Real history filtering and display subscriptions with an in-memory test store. */
 export function createSelectorPlugin(app = {} as App): SelectorControls["plugin"] {
@@ -14,13 +19,16 @@ export function createSelectorPlugin(app = {} as App): SelectorControls["plugin"
 		settings,
 		integrationAvailability: new IntegrationAvailability(
 			() => settings,
-			async () => ({ ok: false, message: "Not configured" }),
+			async () => ({ ok: false, message: t("integration.notConfigured") }),
 			() => false,
 		),
 		paletteDisplaySettings: new PaletteDisplaySettingsStore(
 			() => settings,
 			async () => {},
 		),
+		saveSettings: async () => {},
+		openSettings: () => {},
+		openConfirm: () => {},
 		clearSearchHistoryCategories: (categories) => {
 			entries = entries.filter((entry) => !categories.includes(entry.category));
 		},
@@ -31,7 +39,7 @@ export function createSelectorPlugin(app = {} as App): SelectorControls["plugin"
 					id: `search-history:${entry.category}:${entry.input}`,
 					mode: "search-history",
 					primary: entry.input,
-					secondary: "Search history",
+					secondary: t("history.label"),
 					icon: "history",
 				}),
 			),

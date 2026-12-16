@@ -1,7 +1,7 @@
+import type { SelectorHistoryCategory } from "src/core/searchHistoryTypes";
 import type { App } from "obsidian";
 import { Window } from "happy-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SelectorHistoryCategory } from "src/settings/model";
 import { SelectionModal } from "src/ui/selectionModal";
 import { createSelectorPlugin } from "src/ui/testing/selectorPlugin";
 import { installObsidianDom } from "src/ui/testing/obsidianDom";
@@ -99,7 +99,7 @@ async function fixture(category: SelectorHistoryCategory = "folder-move") {
 	return { plugin, modal, key, click, type };
 }
 
-describe("selector controls", () => {
+describe("セレクターコントロール", () => {
 	it.each(["tag-insertion", "moc-insertion", "folder-move"] as const)(
 		"restores only %s history without activating a candidate",
 		async (category) => {
@@ -126,7 +126,7 @@ describe("selector controls", () => {
 		},
 	);
 
-	it("orders action then history buttons, removes them on close and recreates them once", async () => {
+	it("アクションを命令してから履歴ボタンを実行し、閉じるときにボタンを削除して一度再作成します", async () => {
 		const f = await fixture();
 		const selector = ".my-palette-options-button, .my-palette-history-button";
 		expect(
@@ -141,46 +141,45 @@ describe("selector controls", () => {
 		await flush();
 		expect(f.modal.modalEl.querySelectorAll(selector)).toHaveLength(2);
 		f.click(".my-palette-options-button");
+		expect(document.querySelector(".my-palette-menu-heading")?.textContent).toBe("オプション");
 		expect(paletteMenuTitles()).toEqual([
-			"Options",
-			"Highlight search matches",
-			"Help",
-			"Move to selected",
-			"Clear search history",
+			"検索の一致を強調",
+			"選択中をMove to",
+			"プラグインの設定を開く",
+			"ヘルプ",
+			"検索履歴を消去",
 		]);
 		expect(paletteMenuTitles()).not.toContain("Move to right sidebar");
-		clickPaletteMenuItem("Move to selected");
+		clickPaletteMenuItem("選択中をMove to");
 		expect(f.modal.choose).toHaveBeenCalledExactlyOnceWith("one");
 	});
 
-	it("opens the options menu from the keyboard with its first switch selected, and closes it again", async () => {
+	it("最初のスイッチが選択された状態でキーボードからオプション メニューを開き、再度閉じます", async () => {
 		const f = await fixture();
 		expect(f.key("o", { ctrlKey: true }).defaultPrevented).toBe(true);
-		expect(paletteMenuTitles()[0]).toBe("Options");
-		expect(document.querySelector(".menu-item.selected")?.textContent).toBe(
-			"Highlight search matches",
-		);
+		expect(paletteMenuTitles()[0]).toBe("検索の一致を強調");
+		expect(document.querySelector(".menu-item.selected")?.textContent).toBe("検索の一致を強調");
 
 		f.key("o", { ctrlKey: true });
 		expect(isPaletteMenuOpen()).toBe(false);
 	});
 
-	it("uses selector help and shares the modal highlight preference", async () => {
+	it("セレクターヘルプを使用し、モーダルハイライト設定を共有します", async () => {
 		const f = await fixture();
 		f.click(".my-palette-options-button");
-		clickPaletteMenuItem("Highlight search matches");
+		clickPaletteMenuItem("検索の一致を強調");
 		expect(f.modal.modalEl.classList.contains("my-palette-highlight-disabled")).toBe(true);
 		f.click(".my-palette-options-button");
-		clickPaletteMenuItem("Help");
+		clickPaletteMenuItem("ヘルプ");
 		const help = document.querySelector(".my-palette-help-modal")!;
-		expect(help.textContent).toContain("Folder selection help");
-		expect(help.textContent).toContain("Restore a saved search without running an action");
+		expect(help.textContent).toContain("Folder selection のヘルプ");
+		expect(help.textContent).toContain("実行せずに、保存した検索を復元");
 		expect(help.textContent).not.toContain("Everything");
 		expect(help.textContent).not.toContain("Return to input mode");
 		expect(help.textContent).not.toContain("Space");
 	});
 
-	it("respects idle history timing, commits once per query, and cancels a pending save on close", async () => {
+	it("アイドル履歴のタイミングを尊重し、クエリごとに 1 回コミットし、閉じるときに保留中の保存をキャンセルします。", async () => {
 		const f = await fixture();
 		const record = vi.spyOn(f.plugin, "recordSearch");
 		await f.type("one");
@@ -201,7 +200,7 @@ describe("selector controls", () => {
 		expect(record).toHaveBeenCalledTimes(1);
 	});
 
-	it("closes history with Escape while retaining the selector", async () => {
+	it("セレクターを保持したままEscapeで履歴を閉じます", async () => {
 		const f = await fixture();
 		f.plugin.recordSearch("one", "folder-move");
 		f.click(".my-palette-history-button");
@@ -214,7 +213,7 @@ describe("selector controls", () => {
 		).toBe(true);
 	});
 
-	it("uses changed history bindings and shows them in help", async () => {
+	it("変更された履歴バインディングを使用し、ヘルプに表示します", async () => {
 		const f = await fixture();
 		f.plugin.settings.hotkeys.history = { key: "Y", modifiers: ["Alt"] };
 		f.key("r", { ctrlKey: true });
@@ -223,14 +222,14 @@ describe("selector controls", () => {
 		f.key("y", { altKey: true });
 		expect(history.classList.contains("is-hidden")).toBe(false);
 		f.click(".my-palette-options-button");
-		clickPaletteMenuItem("Help");
+		clickPaletteMenuItem("ヘルプ");
 		expect(document.querySelector(".my-palette-help-modal")?.textContent).toContain(
-			"Alt+Y / history button",
+			"Alt+Y / 履歴ボタン",
 		);
 	});
 });
 
-describe("options menu switches", () => {
+describe("オプションメニュースイッチ", () => {
 	class SwitchSelector extends TestSelector {
 		readonly onChange = vi.fn();
 		protected override onSelectionModalOpen(): void {
@@ -252,7 +251,7 @@ describe("options menu switches", () => {
 		}
 	}
 
-	it("lists the footer switches right under Options and flips them without closing", async () => {
+	it("[オプション] のすぐ下にフッター スイッチをリストし、閉じずにフッター スイッチを反転します。", async () => {
 		const plugin = createSelectorPlugin({} as App);
 		const modal = new SwitchSelector(plugin, "folder-move");
 		modal.open();
@@ -262,11 +261,7 @@ describe("options menu switches", () => {
 		modal.modalEl
 			.querySelector<HTMLElement>(".my-palette-options-button")!
 			.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-		expect(paletteMenuTitles().slice(0, 3)).toEqual([
-			"Options",
-			"Regex",
-			"Highlight search matches",
-		]);
+		expect(paletteMenuTitles().slice(0, 2)).toEqual(["Regex", "検索の一致を強調"]);
 
 		clickPaletteMenuItem("Regex");
 		expect(modal.onChange).toHaveBeenCalledExactlyOnceWith(true);

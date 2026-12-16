@@ -1,3 +1,6 @@
+import { logger } from "src/core/logger";
+import { t } from "src/i18n";
+
 declare const electron: {
 	shell: { openExternal: (url: string) => Promise<void> };
 };
@@ -6,7 +9,8 @@ export async function openPathInCode(absolutePath: string): Promise<string | nul
 	try {
 		await electron.shell.openExternal(`vscode://file/${absolutePath.replace(/\\/g, "/")}`);
 		return null;
-	} catch {
-		return "Could not open the file in VS Code.";
+	} catch (error) {
+		logger.error("Failed to open the file in VS Code", error);
+		return t("vscode.openFailed");
 	}
 }

@@ -1,4 +1,5 @@
 import fuzzysort from "fuzzysort";
+import { positiveTermBranches } from "src/core/searchQuery";
 
 interface BranchHighlight {
 	indexes: Set<number>;
@@ -7,20 +8,23 @@ interface BranchHighlight {
 }
 
 /**
- * Return label positions matched by the most informative query branch.
- * Search treats whitespace as AND and `|` as OR, so passing the raw expression
- * to fuzzysort would make both operators part of the literal search string.
+ * 最も情報量のあるクエリの分岐が一致させた、ラベルの位置を返す。
+ * 検索と同じ解析済みのクエリを読むので、演算子や除外された語が、リテラルの文字のように強調されることはない。
+ * `prepare` は検索と同じ変換で、ラベルと語の両方にかける。変換は文字数を変えないので、返す位置は元のラベルにそのまま使える。
  */
-export function matchedQueryIndexes(text: string, query: string): readonly number[] {
+export function matchedQueryIndexes(
+	text: string,
+	query: string,
+	prepare: (value: string) => string = (value) => value,
+): readonly number[] {
+	const preparedText = prepare(text);
 	let best: BranchHighlight | undefined;
-	for (const rawBranch of query.split("|")) {
-		const terms = rawBranch.trim().split(/\s+/).filter(Boolean);
-		if (terms.length === 0) continue;
+	for (const terms of positiveTermBranches(query)) {
 		const matches = terms.flatMap((term) => {
-			const match = fuzzysort.single(term, text);
+			const match = fuzzysort.single(prepare(term), preparedText);
 			if (!match) return [];
-			// Fuzzysort reuses its internal index buffer between calls. Snapshot the
-			// positions before matching the next AND term or they will be overwritten.
+			// fuzzysort は呼び出しの間で内部のインデックスの領域を使い回す。次の AND の語を一致させる前に
+			// 位置を複製しておかないと、上書きされてしまう。
 			return [{ indexes: [...match.indexes], score: match.score }];
 		});
 		if (matches.length === 0) continue;
@@ -30,8 +34,8 @@ export function matchedQueryIndexes(text: string, query: string): readonly numbe
 			matchedTerms: matches.length,
 			score: matches.reduce((sum, match) => sum + match.score, 0) / matches.length,
 		};
-		// Prefer branches that explain more of an AND query; fuzzy quality breaks
-		// ties while preserving the user's left-to-right OR order as a final tie-break.
+		// AND のクエリをより多く説明する分岐を優先する。同点はあいまい一致の品質で決め、
+		// 最後はユーザーが書いた左から右の OR の順で決める。
 		if (
 			best === undefined ||
 			candidate.matchedTerms > best.matchedTerms ||

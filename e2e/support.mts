@@ -4,6 +4,8 @@ import { expect, type ObsidianAPI, type VaultOptions } from "obsidian-e2e-toolki
 
 export const PLUGIN_ID = "my-palette";
 
+export { t } from "../src/i18n";
+
 // Resolved from this file, so the path does not depend on the directory the tests start in.
 const PREPARED_PLUGIN_DIR = fileURLToPath(new URL("../.e2e/plugin", import.meta.url));
 
@@ -43,7 +45,7 @@ const OPTIONS_BUTTON = ".my-palette-suggest-modal .my-palette-options-button";
 const MENU_ITEM = ".menu .menu-item";
 
 /** The palette's option switches, such as Obsidian-excluded, live in the options menu. */
-export const IGNORED_OPTION = "Obsidian-excluded";
+export const IGNORED_OPTION = "Obsidian の除外ファイルを表示";
 
 /** Opens the options menu, runs `inspect`, and closes the menu again. */
 async function inOptionsMenu<T>(page: Page, inspect: () => Promise<T>): Promise<T> {
@@ -62,6 +64,13 @@ export async function flipOption(page: Page, label: string): Promise<void> {
 	await inOptionsMenu(page, () =>
 		page.locator(MENU_ITEM).filter({ hasText: label }).first().click(),
 	);
+}
+
+/** Picks one of the options menu's choices. Choosing closes the menu, because the list changes. */
+export async function chooseOption(page: Page, label: string): Promise<void> {
+	await page.locator(OPTIONS_BUTTON).click();
+	await page.locator(MENU_ITEM).filter({ hasText: label }).first().click();
+	await page.locator(".menu").waitFor({ state: "detached" });
 }
 
 /** The option's state in the options menu: "hidden" when the screen does not offer it. */
@@ -115,6 +124,11 @@ export async function closePalette(page: Page): Promise<void> {
 
 export function rowLabels(page: Page): Promise<string[]> {
 	return page.locator(`${MODAL_ROW} .my-palette-suggestion__label`).allTextContents();
+}
+
+/** The confirmation palette that destructive operations open. Ctrl+Enter runs it, Esc cancels. */
+export function confirmPalette(page: Page): Locator {
+	return page.locator(".my-palette-suggest-modal.my-palette-confirm");
 }
 
 export function menuItems(page: Page): Locator {
