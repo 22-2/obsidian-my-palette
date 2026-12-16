@@ -40,36 +40,22 @@ export const PALETTE_HISTORY_CATEGORIES: readonly SearchHistoryCategory[] = [
 
 const LEGACY_INCLUDE_IGNORED_PREFIX = "i ";
 
+const SELECTOR_HISTORY_CATEGORIES: readonly SelectorHistoryCategory[] = [
+	"tag-insertion",
+	"moc-insertion",
+	"folder-move",
+	"bulk-rename",
+	"merge-target",
+	"property-value",
+];
+
 function isSelectorHistoryCategory(value: unknown): value is SelectorHistoryCategory {
-	return (
-		value === "tag-insertion" ||
-		value === "moc-insertion" ||
-		value === "folder-move" ||
-		value === "bulk-rename" ||
-		value === "merge-target" ||
-		value === "property-value"
-	);
+	return (SELECTOR_HISTORY_CATEGORIES as readonly unknown[]).includes(value);
 }
 
 function isSearchHistoryCategory(value: unknown): value is SearchHistoryCategory {
 	return (
-		value === "file" ||
-		value === "command" ||
-		value === "bookmark" ||
-		value === "saved-search" ||
-		value === "smart" ||
-		value === "tab" ||
-		value === "plugin" ||
-		value === "snippet" ||
-		value === "property" ||
-		value === "tag" ||
-		value === "audit" ||
-		value === "git" ||
-		value === "everything" ||
-		value === "everything-directory" ||
-		value === "link" ||
-		value === "backlink" ||
-		value === "heading" ||
+		(PALETTE_HISTORY_CATEGORIES as readonly unknown[]).includes(value) ||
 		isSelectorHistoryCategory(value)
 	);
 }

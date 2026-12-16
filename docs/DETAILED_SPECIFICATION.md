@@ -607,6 +607,8 @@ src/
 | `PaletteHistoryControls`      | Modal / ItemView共通の検索履歴・ヘルプ操作とイベントのライフサイクル       |
 | `resultContextMenu`           | Modal / ItemView共通の結果メニュー構築                                     |
 | `PaletteSearchSession`        | 入力解析、Provider検索、世代番号、キャンセル、履歴コミット                 |
+| `PaletteSurfaceController`    | Modal / ItemView共通のパレット内の移動、Homeの位置、スイッチと選択肢       |
+| `paletteSortAvailability`     | Modal / ItemView / 表で並べ替えを出す条件と基準                            |
 | `SuggestionPanel`             | Modal / ItemView共通の入力、候補行、選択、ポインター操作                   |
 | `executePaletteResult`        | 結果モードごとのアクション振り分けとホスト差分の吸収                       |
 | `PaletteModal`                | モーダルのライフサイクル、フォーカス、閉じる挙動                           |
