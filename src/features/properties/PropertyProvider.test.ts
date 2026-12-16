@@ -2,6 +2,8 @@ import type { App, TFile } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
 import { PropertyProvider } from "src/features/properties/PropertyProvider";
 
+vi.mock("obsidian", async () => await import("src/ui/testing/obsidianDom"));
+
 const note = { path: "note.md", extension: "md" } as unknown as TFile;
 
 function app(options: {
@@ -35,7 +37,7 @@ describe("プロパティプロバイダー", () => {
 			throw new Error("Deprecated API called");
 		});
 		Object.assign(application.metadataCache, { getAllPropertyInfos: deprecated });
-		const results = await new PropertyProvider(application).search({
+		const results = await new PropertyProvider(application).searchKeys({
 			mode: "property",
 			query: "",
 			sourceFile: note,
@@ -60,7 +62,11 @@ describe("プロパティプロバイダー", () => {
 				counts: { status: 3, project: 9, area: 2, rare: 1 },
 			}),
 		);
-		const results = await provider.search({ mode: "property", query: "", sourceFile: note });
+		const results = await provider.searchKeys({
+			mode: "property",
+			query: "",
+			sourceFile: note,
+		});
 		expect(results.map((r) => [r.section, r.primary])).toEqual([
 			["このノート", "status"],
 			["予約済み", "aliases"],
@@ -80,7 +86,11 @@ describe("プロパティプロバイダー", () => {
 				counts: { project: 1, area: 4 },
 			}),
 		);
-		const results = await provider.search({ mode: "property", query: "", sourceFile: note });
+		const results = await provider.searchKeys({
+			mode: "property",
+			query: "",
+			sourceFile: note,
+		});
 		const byKey = Object.fromEntries(results.map((r) => [r.primary, r]));
 		expect(byKey.aliases).toMatchObject({ inNote: false, secondary: "未設定" });
 		expect(byKey.area.secondary).toBe("4 件のノート");
@@ -91,7 +101,7 @@ describe("プロパティプロバイダー", () => {
 		const application = app({ vault: { Project: {}, unused: {} } });
 		const getPropertyOccurrences = vi.fn(() => ({ project: 12 }));
 		Object.assign(application.metadataTypeManager, { getPropertyOccurrences });
-		const results = await new PropertyProvider(application).search({
+		const results = await new PropertyProvider(application).searchKeys({
 			mode: "property",
 			query: "",
 			sourceFile: note,
@@ -114,7 +124,11 @@ describe("プロパティプロバイダー", () => {
 				assigned: { due: "datetime" },
 			}),
 		);
-		const results = await provider.search({ mode: "property", query: "", sourceFile: note });
+		const results = await provider.searchKeys({
+			mode: "property",
+			query: "",
+			sourceFile: note,
+		});
 		expect(results.find((r) => r.primary === "due")).toMatchObject({ kind: "datetime" });
 		expect(results.find((r) => r.primary === "meta")).toMatchObject({
 			kind: "unsupported",
@@ -130,7 +144,11 @@ describe("プロパティプロバイダー", () => {
 				counts: { status: 2, stage: 1 },
 			}),
 		);
-		const results = await provider.search({ mode: "property", query: "sta", sourceFile: note });
+		const results = await provider.searchKeys({
+			mode: "property",
+			query: "sta",
+			sourceFile: note,
+		});
 		expect(results.map((r) => r.primary)).toEqual(
 			expect.arrayContaining(["status", "statement", "stage"]),
 		);
@@ -144,7 +162,7 @@ describe("プロパティプロバイダー", () => {
 		const provider = new PropertyProvider(
 			app({ file: { path: "a.png", extension: "png" } as unknown as TFile }),
 		);
-		expect(await provider.search({ mode: "property", query: "" })).toEqual([]);
+		expect(await provider.searchKeys({ mode: "property", query: "" })).toEqual([]);
 	});
 
 	it("入力されたキーに一致するものがない場合に、最後に新しいキー行を提供します", async () => {
@@ -155,7 +173,7 @@ describe("プロパティプロバイダー", () => {
 				counts: { project: 2 },
 			}),
 		);
-		const results = await provider.search({
+		const results = await provider.searchKeys({
 			mode: "property",
 			query: "budget",
 			sourceFile: note,
@@ -171,7 +189,7 @@ describe("プロパティプロバイダー", () => {
 
 	it("既存のキーが一致する間は新しいキーを提供しません", async () => {
 		const provider = new PropertyProvider(app({ frontmatter: { status: "done" } }));
-		const results = await provider.search({
+		const results = await provider.searchKeys({
 			mode: "property",
 			query: "stat",
 			sourceFile: note,
@@ -181,7 +199,11 @@ describe("プロパティプロバイダー", () => {
 
 	it("空の入力に対して新しいキーは提供されません", async () => {
 		const provider = new PropertyProvider(app({ frontmatter: {} }));
-		const results = await provider.search({ mode: "property", query: "  ", sourceFile: note });
+		const results = await provider.searchKeys({
+			mode: "property",
+			query: "  ",
+			sourceFile: note,
+		});
 		expect(results.some((result) => result.kind === "new")).toBe(false);
 	});
 
@@ -198,7 +220,7 @@ describe("プロパティプロバイダー", () => {
 			const provider = new PropertyProvider(
 				app({ frontmatters, vault: { project: {} }, counts: { project: 4 } }),
 			);
-			const results = await provider.search({
+			const results = await provider.searchKeys({
 				mode: "property",
 				query: "",
 				sourceFiles: [note, second, third],
@@ -219,7 +241,7 @@ describe("プロパティプロバイダー", () => {
 
 		it("すべての音符に新しいキーを提供します", async () => {
 			const provider = new PropertyProvider(app({ frontmatters }));
-			const [row] = await provider.search({
+			const [row] = await provider.searchKeys({
 				mode: "property",
 				query: "zzz",
 				sourceFiles: [note, second],
@@ -229,7 +251,7 @@ describe("プロパティプロバイダー", () => {
 
 		it("単一のノートの行を複数のノートのフィールドから解放します。", async () => {
 			const provider = new PropertyProvider(app({ frontmatters }));
-			const results = await provider.search({
+			const results = await provider.searchKeys({
 				mode: "property",
 				query: "",
 				sourceFiles: [note],

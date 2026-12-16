@@ -64,6 +64,7 @@ export const ICONS = {
 	selection: "list-checks",
 	checked: "square-check",
 	unchecked: "square",
+	partiallyChecked: "square-minus",
 	check: "check",
 
 	// パレットの操作

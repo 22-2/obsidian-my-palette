@@ -1,5 +1,5 @@
 import type { App, TFile } from "obsidian";
-import type { PropertyKind, PropertyResult } from "src/core/results";
+import type { PropertyKind, PropertyResult, PropertyValueResult } from "src/core/results";
 import {
 	formatPropertyValue,
 	PROPERTY_KIND_ICONS,
@@ -9,7 +9,11 @@ import type { PaletteProvider, PaletteSearchRequest } from "src/core/PaletteProv
 import { searchFuzzyQuery } from "src/core/fuzzyQuery";
 import { ICONS } from "src/core/icons";
 import { getMetadataTypeManager, type VaultPropertyInfo } from "src/platform/obsidianInternals";
+import { propertyPageRows } from "src/features/properties/propertyPageRows";
 import { t } from "src/i18n";
+
+/** 書き込みが続けて届いても、一覧の描き直しを1回にまとめる間隔。 */
+const CHANGE_DELAY_MS = 50;
 
 /** Obsidian が固定するキー。ノートが持っていなくても、常に一覧に出す。 */
 const RESERVED_KEYS = ["aliases", "tags", "cssclasses"] as const;
@@ -99,10 +103,40 @@ function newKeyRow(
  * 現在のノートのプロパティを「このノート」と「予約済み」の下に並べ、ほかで使われているキーを
  * 「Vault」の下に並べる。入力された文字列は各セクションごとに絞り込むので、セクションの順は固定のまま。
  */
-export class PropertyProvider implements PaletteProvider<PropertyResult> {
-	constructor(private readonly app: App) {}
+export class PropertyProvider implements PaletteProvider<PropertyResult | PropertyValueResult> {
+	constructor(
+		private readonly app: App,
+		private readonly recentTagIds: () => readonly string[] = () => [],
+	) {}
 
-	async search({
+	/**
+	 * フロントマターが変わったら知らせる。
+	 * Why: ページで値を書き込んだ後も、パレットは開いたまま。書き込みがメタデータに届いてから
+	 * 描き直さないと、古い値が出たままになる。
+	 */
+	subscribe(listener: () => void): () => void {
+		let timer: number | undefined;
+		const ref = this.app.metadataCache.on("changed", () => {
+			window.clearTimeout(timer);
+			timer = window.setTimeout(listener, CHANGE_DELAY_MS);
+		});
+		return () => {
+			window.clearTimeout(timer);
+			this.app.metadataCache.offref(ref);
+		};
+	}
+
+	async search(request: PaletteSearchRequest): Promise<(PropertyResult | PropertyValueResult)[]> {
+		if (!request.propertyPage) return this.searchKeys(request);
+		return propertyPageRows(
+			{ app: this.app, recentTags: this.recentTagIds() },
+			request.propertyPage,
+			request.query,
+		);
+	}
+
+	/** ノートのキーの一覧。ページに入っていないときの行。 */
+	async searchKeys({
 		query,
 		sourceFile,
 		sourceFiles,

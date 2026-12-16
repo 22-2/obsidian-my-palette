@@ -50,6 +50,8 @@ interface ProviderFactoryOptions {
 	/** Obsidian で開けない拡張子のファイルを、ファイル検索から除くかどうか。 */
 	openableFilesOnly?: () => boolean;
 	recentCommandIds: () => string[];
+	/** プロパティのモードのタグのページが、最近付けたタグを先に並べるために引く。 */
+	recentTagIds?: () => readonly string[];
 	everythingSettings: () => MyPaletteSettings["everything"];
 	/** Vault 監査は対象の種類と除外設定を読み、このプラグインの除外フォルダーも使う。 */
 	settings: () => MyPaletteSettings;
@@ -130,7 +132,7 @@ export function createPaletteProviders(
 			plugin: pluginProvider,
 			snippet: snippetProvider,
 			tag: tagProvider,
-			property: new PropertyProvider(app),
+			property: new PropertyProvider(app, options.recentTagIds),
 			heading: new HeadingProvider(app),
 			audit: auditProvider,
 			git: new GitProvider(app),

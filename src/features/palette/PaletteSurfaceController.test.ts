@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type MyPalettePlugin from "src/main";
-import type { ModeEntryResult, PaletteResult } from "src/core/results";
+import type {
+	ModeEntryResult,
+	PaletteResult,
+	PropertyPage,
+	PropertyResult,
+	PropertyValueResult,
+} from "src/core/results";
+import { applyPropertyPageEdit, startPropertyEdit } from "src/features/properties/propertyPageEdit";
 import {
 	PaletteSurfaceController,
 	type PaletteSurfaceHost,
@@ -14,6 +21,10 @@ import type {
 vi.mock("obsidian", async () => ({
 	...(await import("src/ui/testing/obsidianDom")),
 	TFile: class {},
+}));
+vi.mock("src/features/properties/propertyPageEdit", () => ({
+	startPropertyEdit: vi.fn(),
+	applyPropertyPageEdit: vi.fn(),
 }));
 
 function fixture(route: PaletteRoute = { kind: "home" }) {
@@ -91,6 +102,7 @@ describe("handleInPalette", () => {
 		expect(f.session.enterPage).toHaveBeenCalledWith(
 			{ kind: "git-commit", commit },
 			{ activeIndex: 3, scrollTop: 120, id: "c1" },
+			"",
 		);
 	});
 
@@ -147,5 +159,69 @@ describe("goBack", () => {
 		const f = fixture();
 		expect(f.controller.goBack()).toBe(false);
 		expect(f.host.setInput).not.toHaveBeenCalled();
+	});
+});
+
+describe("プロパティの編集", () => {
+	const page: PropertyPage = {
+		kind: "property-value",
+		key: "due",
+		valueKind: "date",
+		targetPaths: ["note.md"],
+	};
+	const keyRow = { id: "property:due", mode: "property", kind: "date" } as PropertyResult;
+	const valueRow = {
+		id: "property-page:due:input",
+		mode: "property",
+		kind: "value",
+		key: "due",
+		edit: { type: "set", value: "2026-01-02" },
+	} as PropertyValueResult;
+
+	it("キーの行では、そのキーのページへ最初の入力を入れて入ります", async () => {
+		vi.mocked(startPropertyEdit).mockResolvedValueOnce({
+			type: "page",
+			page,
+			input: "2026-01-01",
+		});
+		const f = fixture({ kind: "mode", modeId: "properties" });
+		expect(f.controller.handleInPalette(keyRow, "primary")).toBe(true);
+		await vi.waitFor(() =>
+			expect(f.session.enterPage).toHaveBeenCalledWith(
+				page,
+				{ activeIndex: 3, scrollTop: 120, id: "property:due" },
+				"2026-01-01",
+			),
+		);
+		expect(f.host.setInput).toHaveBeenCalledWith("2026-01-01");
+	});
+
+	it("ページの行では、書き込んでもページにとどまります", async () => {
+		vi.mocked(applyPropertyPageEdit).mockResolvedValueOnce({ type: "stay" });
+		const f = fixture({ kind: "mode", modeId: "properties", page });
+		expect(f.controller.handleInPalette(valueRow, "primary")).toBe(true);
+		await vi.waitFor(() =>
+			expect(applyPropertyPageEdit).toHaveBeenCalledWith(
+				expect.anything(),
+				page,
+				valueRow.edit,
+			),
+		);
+		expect(f.session.enterPage).not.toHaveBeenCalled();
+		expect(f.session.returnFromPage).not.toHaveBeenCalled();
+	});
+
+	it("戻る指示では、1つ前の一覧へ戻ります", async () => {
+		vi.mocked(applyPropertyPageEdit).mockResolvedValueOnce({ type: "back" });
+		const f = fixture({ kind: "mode", modeId: "properties", page });
+		f.controller.handleInPalette(valueRow, "primary");
+		await vi.waitFor(() => expect(f.session.returnFromPage).toHaveBeenCalled());
+	});
+
+	it("主な操作でなければ、何もしないがパレットの中で扱います", () => {
+		const f = fixture({ kind: "mode", modeId: "properties" });
+		vi.mocked(startPropertyEdit).mockClear();
+		expect(f.controller.handleInPalette(keyRow, "alternate")).toBe(true);
+		expect(startPropertyEdit).not.toHaveBeenCalled();
 	});
 });

@@ -24,8 +24,6 @@ vi.mock("src/platform/externalOpen", () => ({
 }));
 
 vi.mock("src/features/tags/insertTags", () => ({ insertTags: vi.fn() }));
-vi.mock("src/features/properties/propertyValueSelector", () => ({ editListProperty: vi.fn() }));
-vi.mock("src/features/properties/propertyInputSelector", () => ({ editPropertyValue: vi.fn() }));
 
 /** 実際の MarkdownView の生成には Leaf が要るので、プロトタイプだけを持つ空のビューを使う。 */
 function mockMarkdownLeaf(

@@ -122,6 +122,7 @@ export default class MyPalettePlugin extends Plugin {
 			foldKana: () => this.settings.file.foldKana,
 			openableFilesOnly: () => this.settings.file.openableFilesOnly,
 			recentCommandIds: () => this.recentCommands?.getIds() ?? [],
+			recentTagIds: () => this.recentTagStore?.getIds() ?? [],
 			everythingSettings: () => this.settings.everything,
 			settings: () => this.settings,
 			fileUsageHistory: this.fileUsageHistory,
